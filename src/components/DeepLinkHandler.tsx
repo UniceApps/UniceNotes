@@ -13,7 +13,7 @@ import { handleAppIntents, publishEntApps } from '@/src/services/app-intents';
 import { addReminderTapListener } from '@/src/services/reminders';
 import { openNativeApp } from '@/src/utils/browser';
 import { emitDeepLink, parseDeepLink, peekDeepLink, subscribeDeepLink, takeDeepLink } from '@/src/utils/deeplink';
-import { showTimetableToday } from '@/src/utils/timetable';
+import { showTimetableCourse, showTimetableToday } from '@/src/utils/timetable';
 
 const icon = (symbol: string) => (Platform.OS === 'ios' ? `symbol:${symbol}` : null);
 
@@ -137,6 +137,21 @@ export function DeepLinkHandler() {
           }
           showTimetableToday();
         }
+        break;
+      case 'course':
+        // cours cherché dans l'edt enregistré, sinon on propose de le configurer
+        if (!adeid) {
+          if (pathname !== '/edt-config') {
+            reset();
+            router.push('/edt-config');
+          }
+          break;
+        }
+        if (pathname !== '/timetable') {
+          reset();
+          router.navigate('/timetable');
+        }
+        showTimetableCourse(target.hash);
         break;
     }
   }, [link, pathname, currentCode, currentApp, oobeCompleted, adeid, router]);

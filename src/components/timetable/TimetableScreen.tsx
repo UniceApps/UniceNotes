@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, View } from 'react-native';
 
 import type { BottomSheetModal } from '@gorhom/bottom-sheet';
@@ -30,9 +30,15 @@ import { useTemporaryCalendar } from '@/src/hooks/useTemporaryCalendar';
 import { getCourseColors, useAppTheme, type Tone } from '@/src/theme';
 import type { CalendarEvent } from '@/src/types';
 import { formatClock, formatIsoDate, formatMonth, getIsoWeek } from '@/src/utils/date';
+import { getCourseHash } from '@/src/utils/deeplink';
 import { haptics } from '@/src/utils/haptics';
 import { getHolidays } from '@/src/utils/holidays';
-import { subscribeTimetableToday } from '@/src/utils/timetable';
+import {
+  clearTimetableCourse,
+  peekTimetableCourse,
+  subscribeTimetableCourse,
+  subscribeTimetableToday,
+} from '@/src/utils/timetable';
 
 const VIEWS = [
   { days: 1, label: 'Jour', icon: 'view-day-outline' },
@@ -86,6 +92,12 @@ export function TimetableScreen({ tempCode }: { tempCode: string | null }) {
   const [selected, setSelected] = useState<CalendarEvent | null>(null);
   const calendarRef = useRef<CalendarKitHandle>(null);
   const sheetRef = useRef<BottomSheetModal>(null);
+  // date d'un cours à afficher une fois le calendrier chargé
+  const loaded = useRef(false);
+  const courseDate = useRef<Date | null>(null);
+  // cours ouvert par un lien ou un rappel, jusqu'à la fermeture de sa fiche
+  const linkedHash = useSyncExternalStore(subscribeTimetableCourse, peekTimetableCourse);
+  const presentedHash = useRef<string | null>(null);
 
   const calendarTheme = useMemo(() => getCalendarTheme(theme), [theme]);
   const renderEvent = useCallback((event: PackedEvent) => <EventCard event={event} />, []);
@@ -99,6 +111,13 @@ export function TimetableScreen({ tempCode }: { tempCode: string | null }) {
   const events = tempCode ? temporary.events : calendar.events;
   const loading = tempCode ? temporary.loading : calendar.loading;
   const reload = tempCode ? temporary.retry : calendar.reload;
+
+  // cherché dans l'edt enregistré uniquement
+  const linked = useMemo(
+    () => (tab && linkedHash ? (events.find((event) => getCourseHash(event) === linkedHash) ?? null) : null),
+    [tab, linkedHash, events],
+  );
+  const linkedStart = linked?.start.dateTime ?? null;
 
   // couleurs des cours tirées du thème ; DS marqués dans l'onglet seulement ; fériés en tête de journée
   const calendarEvents = useMemo(
@@ -153,15 +172,19 @@ export function TimetableScreen({ tempCode }: { tempCode: string | null }) {
 
   function changeView(next: number) {
     if (next === days) return;
+    loaded.current = false;
     setAnchor(formatIsoDate(visibleDate));
     setDays(next);
   }
 
-  // nouvelle vue : même jour (son lundi en vue semaine), à l'heure actuelle
+  // nouvelle vue : même jour (son lundi en vue semaine), à l'heure actuelle ; ou le cours demandé avant chargement
   const restoreDate = useCallback(() => {
-    if (!anchor) return;
+    loaded.current = true;
+    const course = courseDate.current;
+    courseDate.current = null;
+    if (!anchor && !course) return;
     calendarRef.current?.goToDate({
-      date: `${anchor}T${formatClock(new Date())}`,
+      date: course ?? `${anchor}T${formatClock(new Date())}`,
       hourScroll: true,
       animatedDate: false,
       animatedHour: false,
@@ -182,9 +205,38 @@ export function TimetableScreen({ tempCode }: { tempCode: string | null }) {
     const event = events.find((item) => item.id === pressed.id);
     if (!event) return;
     haptics('selection');
+    if (linkedHash) clearTimetableCourse();
     setSelected(event);
     sheetRef.current?.present();
   }
+
+  function closeLinked() {
+    if (peekTimetableCourse()) clearTimetableCourse();
+  }
+
+  // cours ouvert par un lien : affiché une fois, au besoin après le téléchargement de l'edt
+  useEffect(() => {
+    if (!tab || !linkedHash) {
+      presentedHash.current = null;
+      return;
+    }
+    if (presentedHash.current === linkedHash) return;
+    if (!linkedStart) {
+      if (loading) return;
+      clearTimetableCourse();
+      haptics('warning');
+      Alert.alert('Cours introuvable', "Ce cours n'est pas (ou plus) dans ton emploi du temps.");
+      return;
+    }
+    presentedHash.current = linkedHash;
+    const date = new Date(linkedStart);
+    if (loaded.current) {
+      calendarRef.current?.goToDate({ date, hourScroll: true, animatedDate: true, animatedHour: true });
+    } else {
+      courseDate.current = date;
+    }
+    sheetRef.current?.present();
+  }, [tab, linkedHash, linkedStart, loading]);
 
   // remplace l'edt enregistré par l'edt temporaire, ou l'ajoute s'il n'y en a pas
   function adoptTemporary() {
@@ -314,7 +366,12 @@ export function TimetableScreen({ tempCode }: { tempCode: string | null }) {
         <CalendarBody renderEvent={renderEvent} />
       </CalendarContainer>
 
-      <EventSheet sheetRef={sheetRef} event={selected} readOnly={!tab} />
+      <EventSheet
+        sheetRef={sheetRef}
+        event={linked ?? selected}
+        readOnly={!tab}
+        onClose={tab ? closeLinked : undefined}
+      />
 
       {picking && (
         <DatePicker

@@ -5,6 +5,7 @@ import { AndroidImportance } from 'expo-notifications';
 
 import type { CalendarEvent } from '@/src/types';
 import { DAY_MS, formatClock } from '@/src/utils/date';
+import { getCourseUrl } from '@/src/utils/deeplink';
 
 export const NOTIFICATIONS_SUPPORTED = Platform.OS === 'ios' || Platform.OS === 'android';
 const CHANNEL_ID = 'exams';
@@ -66,7 +67,8 @@ function buildContent(event: CalendarEvent): Notifications.NotificationContentIn
   return {
     title: `DS demain à ${formatClock(start)}`,
     body: [event.title || 'Cours sans titre', event.room].filter(Boolean).join(' · '),
-    data: { url: 'unicenotes://edt' },
+    // touchée : ouvre le cours dans l'onglet EDT
+    data: { url: getCourseUrl(event) },
   };
 }
 

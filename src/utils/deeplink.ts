@@ -1,7 +1,13 @@
-// liens unicenotes:// : notes, ent, app/{id}, edt et edt/{code}
+import type { CalendarEvent } from '@/src/types';
+
+// liens unicenotes:// : notes, ent, app/{id}, edt, edt/{code} et edt/course/{hash}
 
 export type DeepLink =
-  { kind: 'notes' } | { kind: 'ent' } | { kind: 'app'; id: string } | { kind: 'edt'; code?: string };
+  | { kind: 'notes' }
+  | { kind: 'ent' }
+  | { kind: 'app'; id: string }
+  | { kind: 'edt'; code?: string }
+  | { kind: 'course'; hash: string };
 
 const EDT_CODE_MAX_LENGTH = 32;
 
@@ -14,12 +20,48 @@ export function isValidEdtCode(code: unknown): code is string {
   return typeof code === 'string' && EDT_CODE_PATTERN.test(code);
 }
 
+const COURSE_HASH_LENGTH = 7;
+const BASE62 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+
+// cyrb53 : 53 bits, assez pour distinguer les cours d'une année
+function hash53(text: string): number {
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+}
+
+// même cours (horaires, intitulé, salle) = même code chez tous les étudiants qui le suivent
+export function getCourseHash(event: CalendarEvent): string {
+  let n = hash53([event.start.dateTime, event.end.dateTime, event.title.trim(), event.room.trim()].join('|'));
+  let hash = '';
+  for (let i = 0; i < COURSE_HASH_LENGTH; i++) {
+    hash += BASE62[n % 62];
+    n = Math.floor(n / 62);
+  }
+  return hash;
+}
+
+export function getCourseUrl(event: CalendarEvent): string {
+  return `unicenotes://edt/course/${getCourseHash(event)}`;
+}
+
+const COURSE_LINK_PATTERN = new RegExp(`^unicenotes://edt/course/([0-9A-Za-z]{${COURSE_HASH_LENGTH}})/?$`, 'i');
+
 // ni query string ni fragment ni segment en trop, un "/" final est toléré
 const LINK_PATTERN = /^unicenotes:\/\/(notes|ent|edt|app)(?:\/([^/?#]+))?\/?$/i;
 const RESERVED_HOST_PATTERN = /^unicenotes:\/\/(notes|ent|edt|app)(?:[/?#]|$)/i;
 
 export function parseDeepLink(url: unknown): DeepLink | null {
   if (typeof url !== 'string') return null;
+  const course = COURSE_LINK_PATTERN.exec(url);
+  if (course) return { kind: 'course', hash: course[1] };
   const match = LINK_PATTERN.exec(url);
   if (!match) return null;
 

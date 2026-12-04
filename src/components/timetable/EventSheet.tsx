@@ -1,8 +1,8 @@
 import type { RefObject } from 'react';
-import { View } from 'react-native';
+import { Share, View } from 'react-native';
 
 import type { BottomSheetModal } from '@gorhom/bottom-sheet';
-import { Button, Switch, Text, TouchableRipple } from 'react-native-paper';
+import { Button, IconButton, Switch, Text, TouchableRipple } from 'react-native-paper';
 
 import { IconBadge } from '@/src/components/ui/IconBadge';
 import { InfoLine } from '@/src/components/ui/InfoLine';
@@ -14,6 +14,7 @@ import { getCourseColors, useAppTheme } from '@/src/theme';
 import type { CalendarEvent } from '@/src/types';
 import { formatSchedule } from '@/src/utils/agenda';
 import { DAY_MS, formatClock, formatDay, formatLongDate } from '@/src/utils/date';
+import { getCourseUrl } from '@/src/utils/deeplink';
 import { haptics } from '@/src/utils/haptics';
 
 // description affichée au plus, dont au moins la fin (souvent les enseignants)
@@ -45,13 +46,15 @@ export function EventSheet({
   sheetRef,
   event,
   readOnly,
+  onClose,
 }: {
   sheetRef: RefObject<BottomSheetModal | null>;
   event: CalendarEvent | null;
   readOnly: boolean;
+  onClose?: () => void;
 }) {
   return (
-    <Sheet sheetRef={sheetRef}>
+    <Sheet sheetRef={sheetRef} onClose={onClose}>
       {event && <EventDetails event={event} readOnly={readOnly} onClose={() => sheetRef.current?.dismiss()} />}
     </Sheet>
   );
@@ -91,11 +94,33 @@ function EventDetails({ event, readOnly, onClose }: { event: CalendarEvent; read
 
       {!readOnly && <ExamToggle id={event.id} start={start} />}
 
-      <Button mode="contained-tonal" style={{ marginTop: 20 }} onPress={onClose}>
-        Fermer
-      </Button>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 20 }}>
+        <IconButton
+          icon="share-variant"
+          mode="outlined"
+          accessibilityLabel="Partager le cours"
+          style={{ margin: 0 }}
+          onPress={() => shareCourse(event)}
+        />
+        <Button mode="contained-tonal" style={{ flex: 1 }} onPress={onClose}>
+          Fermer
+        </Button>
+      </View>
     </View>
   );
+}
+
+// lien court, ouvert chez un camarade qui suit le même cours
+function shareCourse(event: CalendarEvent) {
+  haptics('light');
+  const start = new Date(event.start.dateTime);
+  const end = new Date(event.end.dateTime);
+  const details = [`${formatLongDate(start)}, ${formatClock(start)} – ${formatClock(end)}`, event.room].filter(Boolean);
+  Share.share({
+    message: `${event.title || 'Cours sans titre'} · ${details.join(' · ')}\n${getCourseUrl(event)}`,
+  }).catch(() => {
+    // partage annulé ou indisponible
+  });
 }
 
 function describeReminder(exam: boolean, start: Date, notifications: boolean): string {
