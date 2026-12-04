@@ -12,13 +12,12 @@ import ambre from './palettes/ambre.json';
 import azur from './palettes/azur.json';
 import lavande from './palettes/lavande.json';
 import menthe from './palettes/menthe.json';
-import noel from './palettes/noel.json';
 
 // une palette = un JSON MD3, voir https://oss.callstack.com/react-native-paper/docs/guides/theming
-const PALETTES: unknown[] = [noel, azur, menthe, lavande, ambre];
+const PALETTES: unknown[] = [azur, menthe, lavande, ambre];
 
 // thème de saison imposé une fois à tous à son arrivée ; active: false le retire et rend à chacun son thème d'avant
-const SEASON = { id: 'noel-2026', theme: 'noel', active: true };
+const SEASON = { id: 'noel-2026', theme: 'noel', active: false };
 const BASE_THEME_ID = 'azur';
 const DEFAULT_THEME_ID = SEASON.active ? SEASON.theme : BASE_THEME_ID;
 
