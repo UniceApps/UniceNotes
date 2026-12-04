@@ -16,6 +16,10 @@ import { formatSchedule } from '@/src/utils/agenda';
 import { DAY_MS, formatClock, formatDay, formatLongDate } from '@/src/utils/date';
 import { haptics } from '@/src/utils/haptics';
 
+// description affichée au plus, dont au moins la fin (souvent les enseignants)
+const NOTES_MAX_CHARS = 240;
+const NOTES_TAIL_CHARS = 32;
+
 // la description ADE contient des lignes vides et finit par « (Exporté le : …) »
 function cleanNotes(notes: string): string {
   return notes
@@ -23,6 +27,17 @@ function cleanNotes(notes: string): string {
     .map((line) => line.trim())
     .filter((line) => line && !/^\(export/i.test(line))
     .join('\n');
+}
+
+// trop long : coupé au milieu, la fin reprend en début de ligne pour ne pas couper un nom
+function truncateMiddle(text: string, max: number, tail: number): string {
+  if (text.length <= max) return text;
+  let start = text.length - tail;
+  const lineStart = text.lastIndexOf('\n', start - 1) + 1;
+  if (lineStart > 0 && text.length - lineStart <= max / 2) start = lineStart;
+  const end = text.slice(start);
+  const glue = text[start - 1] === '\n' ? '…\n' : '…';
+  return text.slice(0, max - end.length - glue.length).trimEnd() + glue + end;
 }
 
 // readOnly : edt temporaire, les cours ne peuvent pas être marqués comme DS
@@ -46,7 +61,7 @@ function EventDetails({ event, readOnly, onClose }: { event: CalendarEvent; read
   const theme = useAppTheme();
   const start = new Date(event.start.dateTime);
   const end = new Date(event.end.dateTime);
-  const notes = cleanNotes(event.notes);
+  const notes = truncateMiddle(cleanNotes(event.notes), NOTES_MAX_CHARS, NOTES_TAIL_CHARS);
 
   return (
     <View>
@@ -69,7 +84,7 @@ function EventDetails({ event, readOnly, onClose }: { event: CalendarEvent; read
             text={notes}
             color={theme.colors.onSurfaceVariant}
             variant="bodyLarge"
-            numberOfLines={8}
+            numberOfLines={0}
           />
         ) : null}
       </View>
