@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { IconButton, Snackbar, Text } from 'react-native-paper';
+import { useNavigation } from 'expo-router';
+import { Icon, Snackbar, Text } from 'react-native-paper';
 
 import { EntAppIcon } from '@/src/components/ent/EntAppIcon';
+import { Banner } from '@/src/components/ui/Banner';
 import { Screen } from '@/src/components/ui/Screen';
+import { HeaderButton } from '@/src/components/ui/ScreenHeader';
 import { SectionTitle } from '@/src/components/ui/SectionTitle';
 import { Tile, TileGrid } from '@/src/components/ui/Tile';
 import { ENT_APPS, type EntApp } from '@/src/constants/ent';
@@ -16,8 +19,24 @@ import { haptics } from '@/src/utils/haptics';
 export default function EntScreen() {
   const theme = useAppTheme();
   const c = theme.colors;
+  const navigation = useNavigation();
   const pinned = usePinnedApps();
+  // épingles modifiables seulement en mode modification, pour éviter les appuis par erreur
+  const [editing, setEditing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => navigation.addListener('blur', () => setEditing(false)), [navigation]);
+
+  function toggleEditing() {
+    haptics(editing ? 'success' : 'light');
+    setEditing(!editing);
+  }
+
+  function startEditing() {
+    if (editing) return;
+    haptics('medium');
+    setEditing(true);
+  }
 
   function togglePin(app: EntApp) {
     const wasPinned = pinned.includes(app.id);
@@ -35,12 +54,27 @@ export default function EntScreen() {
       tab
       title="ENT"
       subtitle="Tes services universitaires"
+      actions={
+        <HeaderButton
+          icon={editing ? 'check' : 'pencil-outline'}
+          label={editing ? 'Terminer' : "Modifier l'accès rapide"}
+          onPress={toggleEditing}
+        />
+      }
       overlay={
         <Snackbar visible={notice !== null} onDismiss={() => setNotice(null)} duration={2500}>
           {notice ?? ''}
         </Snackbar>
       }
     >
+      {editing && (
+        <Banner
+          icon="pin-outline"
+          text="Touche un service pour l'épingler à l'accès rapide ou l'en retirer"
+          action={{ label: 'Terminer', onPress: toggleEditing }}
+        />
+      )}
+
       <View>
         <SectionTitle title="Services" aside={`${pinned.length}/${MAX_PINNED_APPS} épinglés`} />
         <TileGrid>
@@ -53,22 +87,25 @@ export default function EntScreen() {
                 subtitle={app.subtitle}
                 badge={<EntAppIcon app={app} />}
                 aside={
-                  <IconButton
-                    icon={isPinned ? 'pin' : 'pin-outline'}
-                    size={20}
-                    iconColor={isPinned ? c.primary : c.onSurfaceVariant}
-                    accessibilityLabel={
-                      isPinned ? `Retirer ${app.label} de l'accès rapide` : `Épingler ${app.label} à l'accès rapide`
-                    }
-                    style={{ margin: -6 }}
-                    onPress={() => togglePin(app)}
-                  />
+                  editing ? (
+                    <Icon
+                      source={isPinned ? 'pin' : 'pin-outline'}
+                      size={20}
+                      color={isPinned ? c.primary : c.onSurfaceVariant}
+                    />
+                  ) : undefined
                 }
-                accessibilityHint="Appui long pour l'épingler à l'accès rapide ou l'en retirer"
+                accessibilityHint={
+                  editing
+                    ? isPinned
+                      ? "Retire le service de l'accès rapide"
+                      : "Épingle le service à l'accès rapide"
+                    : "Appui long pour modifier l'accès rapide"
+                }
                 // la bordure ne décale pas le contenu : 14 + 2 = le padding de 16 d'une tuile
                 style={{ padding: 14, borderWidth: 2, borderColor: isPinned ? c.primary : 'transparent' }}
-                onPress={() => openEntApp(app.id)}
-                onLongPress={() => togglePin(app)}
+                onPress={() => (editing ? togglePin(app) : openEntApp(app.id))}
+                onLongPress={startEditing}
               />
             );
           })}
