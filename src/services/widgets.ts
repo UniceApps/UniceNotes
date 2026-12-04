@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import type { CalendarEvent, ClassActivityProps, WidgetClass, WidgetTimelineEntry } from '@/src/types';
 import { getCourseAccents } from '@/src/theme';
 import { DAY_MS, MINUTE_MS, formatClock } from '@/src/utils/date';
+import { storage } from '@/src/utils/storage';
 import { ClassActivity } from '@/src/widgets/ClassActivity';
 import { NextClassWidgetInstance } from '@/src/widgets/NextClassWidget';
 
@@ -13,6 +14,10 @@ const WIDGETS_SUPPORTED = Platform.OS === 'ios' || Platform.OS === 'android';
 const TIMELINE_SPAN_MS = 3 * DAY_MS;
 // la Live Activity apparaît 15 min avant le cours
 const ACTIVITY_LEAD_MS = 15 * MINUTE_MS;
+// et disparaît 5 min après le dernier cours de la journée
+const ACTIVITY_DISMISS_MS = 5 * MINUTE_MS;
+// délai maximal accepté par iOS entre la fin d'une Live Activity et son retrait
+const MAX_DISMISS_DELAY_MS = 4 * 60 * MINUTE_MS;
 
 const startOf = (event: CalendarEvent) => new Date(event.start.dateTime);
 const endOf = (event: CalendarEvent) => new Date(event.end.dateTime);
@@ -88,6 +93,14 @@ export function updateWidgets(events: CalendarEvent[] | null | undefined, themeI
   }
 }
 
+// dernier cours dont la Live Activity est déjà terminée : getInstances ne la voit plus, elle ne doit pas être relancée
+let endedKey: string | null | undefined;
+
+async function getEndedKey(): Promise<string | null> {
+  if (endedKey === undefined) endedKey = await storage.get('liveActivityEnded').catch(() => null);
+  return endedKey;
+}
+
 // démarre, met à jour ou arrête la Live Activity (events null : l'arrête)
 export async function updateClassActivity(events: CalendarEvent[] | null, themeId: string): Promise<void> {
   if (!LIVE_ACTIVITIES_SUPPORTED) return;
@@ -100,10 +113,22 @@ export async function updateClassActivity(events: CalendarEvent[] | null, themeI
       await running?.end('immediate');
       return;
     }
+
+    // dernier cours de la journée : terminée d'avance, iOS la retire seul 5 min après (elle quitte la Dynamic Island)
+    const key = `${props.start}-${props.end}:${props.title}:${props.room}`;
+    const dismissAt = props.end + ACTIVITY_DISMISS_MS;
+    const endEarly = !props.next && dismissAt - Date.now() <= MAX_DISMISS_DELAY_MS;
+    if (endEarly && !running && (await getEndedKey()) === key) return;
+
     // à la fin du cours, la Live Activity passe en « Cours terminé »
     const staleDate = new Date(props.end);
     if (running) await running.update(props, staleDate);
-    else ClassActivity.start(props, 'unicenotes://edt', staleDate);
+    const activity = running ?? ClassActivity.start(props, 'unicenotes://edt', staleDate);
+    if (!endEarly || !activity) return;
+
+    await activity.end({ after: new Date(dismissAt) });
+    endedKey = key;
+    storage.set('liveActivityEnded', key);
   } catch {
     // Live Activities désactivées dans les réglages iOS
   }

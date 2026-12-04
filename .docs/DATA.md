@@ -27,6 +27,7 @@ Unencrypted key-value storage for non-sensitive preferences.
 - `haptics`: `"false"` when haptic feedback is disabled
 - `holidays`: `"false"` when French (metropolitan) public holidays are hidden from the timetable and home screen
 - `liveActivities`: `"false"` when the iOS Live Activity is disabled
+- `liveActivityEnded`: last class of the day whose Live Activity was ended ahead of time (iOS removes it 5 min after the class), so it is not started again
 - `notifications`: `"false"` when the exam (DS) reminders are disabled
 - `oobeCompleted`: `"true"` once the first-launch setup is done
 - `releaseNotesVersion`: last app version whose release notes were shown

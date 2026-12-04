@@ -10,6 +10,7 @@ export type StorageKey =
   | 'haptics'
   | 'holidays'
   | 'liveActivities'
+  | 'liveActivityEnded'
   | 'notifications'
   | 'oobeCompleted'
   | 'releaseNotesVersion'
