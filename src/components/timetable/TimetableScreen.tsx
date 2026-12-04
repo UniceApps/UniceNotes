@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Alert, View } from 'react-native';
 
 import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 import {
@@ -72,7 +72,7 @@ export function TimetableScreen({ tempCode }: { tempCode: string | null }) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const tabBarInset = useTabBarInset();
-  const { adeid, haptics: hapticsOn, holidays: holidaysOn } = useSettings();
+  const { adeid, setAdeid, haptics: hapticsOn, holidays: holidaysOn } = useSettings();
   const calendar = useCalendar();
   const temporary = useTemporaryCalendar(tempCode);
   const exams = useExams();
@@ -186,6 +186,26 @@ export function TimetableScreen({ tempCode }: { tempCode: string | null }) {
     sheetRef.current?.present();
   }
 
+  // remplace l'edt enregistré par l'edt temporaire, ou l'ajoute s'il n'y en a pas
+  function adoptTemporary() {
+    if (!tempCode) return;
+    const apply = () => {
+      haptics('success');
+      setAdeid(tempCode);
+      if (router.canDismiss()) router.dismissAll();
+      router.navigate('/timetable');
+    };
+    if (!adeid) {
+      apply();
+      return;
+    }
+    haptics('light');
+    Alert.alert('Remplacer ton EDT ?', `L'EDT ${adeid} sera remplacé par ${tempCode}.`, [
+      { text: 'Annuler', style: 'cancel' },
+      { text: 'Remplacer', onPress: apply },
+    ]);
+  }
+
   let banner: BannerState | null = null;
   if (tempCode) {
     banner = temporary.failed
@@ -199,6 +219,11 @@ export function TimetableScreen({ tempCode }: { tempCode: string | null }) {
           tone: 'tertiary',
           icon: 'eye-outline',
           text: `${!loading && events.length === 0 ? 'Aucun cours trouvé' : 'EDT temporaire'} · ${tempCode}`,
+          // seulement un edt chargé avec des cours, pour ne pas enregistrer un code erroné
+          action:
+            tempCode === adeid || loading || events.length === 0
+              ? undefined
+              : { label: adeid ? 'Remplacer' : 'Ajouter', onPress: adoptTemporary },
         };
   } else if (calendar.offline) {
     banner = {
