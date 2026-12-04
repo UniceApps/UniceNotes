@@ -29,7 +29,7 @@ import { useTabBarInset } from '@/src/hooks/useTabBarInset';
 import { useTemporaryCalendar } from '@/src/hooks/useTemporaryCalendar';
 import { getCourseColors, useAppTheme, type Tone } from '@/src/theme';
 import type { CalendarEvent } from '@/src/types';
-import { formatIsoDate, formatMonth, getIsoWeek } from '@/src/utils/date';
+import { formatClock, formatIsoDate, formatMonth, getIsoWeek } from '@/src/utils/date';
 import { haptics } from '@/src/utils/haptics';
 import { getHolidays } from '@/src/utils/holidays';
 import { subscribeTimetableToday } from '@/src/utils/timetable';
@@ -79,6 +79,7 @@ export function TimetableScreen({ tempCode }: { tempCode: string | null }) {
   const tab = tempCode === null;
 
   const [days, setDays] = useState(3);
+  const [anchor, setAnchor] = useState<string | null>(null);
   const [visibleDate, setVisibleDate] = useState(() => new Date());
   const [menuVisible, setMenuVisible] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -150,6 +151,23 @@ export function TimetableScreen({ tempCode }: { tempCode: string | null }) {
   // onglet EDT uniquement, pas l'edt temporaire
   useEffect(() => (tab ? subscribeTimetableToday(showToday) : undefined), [tab, showToday]);
 
+  function changeView(next: number) {
+    if (next === days) return;
+    setAnchor(formatIsoDate(visibleDate));
+    setDays(next);
+  }
+
+  // nouvelle vue : même jour (son lundi en vue semaine), à l'heure actuelle
+  const restoreDate = useCallback(() => {
+    if (!anchor) return;
+    calendarRef.current?.goToDate({
+      date: `${anchor}T${formatClock(new Date())}`,
+      hourScroll: true,
+      animatedDate: false,
+      animatedHour: false,
+    });
+  }, [anchor]);
+
   function openPicker() {
     haptics('light');
     setPicking(true);
@@ -213,7 +231,7 @@ export function TimetableScreen({ tempCode }: { tempCode: string | null }) {
                     leadingIcon={view.icon}
                     trailingIcon={view.days === days ? 'check' : undefined}
                     title={view.label}
-                    onPress={() => menuAction(() => setDays(view.days))}
+                    onPress={() => menuAction(() => changeView(view.days))}
                   />
                 ))}
                 <Divider />
@@ -236,7 +254,9 @@ export function TimetableScreen({ tempCode }: { tempCode: string | null }) {
       </View>
 
       <CalendarContainer
+        key={days}
         ref={calendarRef}
+        initialDate={anchor ?? undefined}
         events={calendarEvents}
         theme={calendarTheme}
         initialLocales={CALENDAR_LOCALES}
@@ -251,13 +271,14 @@ export function TimetableScreen({ tempCode }: { tempCode: string | null }) {
         unavailableHours={holidaysOn ? WEEKEND_AND_HOLIDAYS : WEEKEND}
         highlightDates={highlightDates}
         isLoading={loading}
-        scrollToNow
+        scrollToNow={anchor === null}
         showWeekNumber
         allowPinchToZoom
         useHaptic={hapticsOn}
         // onglet : au-dessus de la barre d'onglets
         spaceFromBottom={tab ? tabBarInset : insets.bottom}
         onChange={(date) => setVisibleDate(new Date(date))}
+        onLoad={restoreDate}
         onPressEvent={showEvent}
       >
         <CalendarHeader
