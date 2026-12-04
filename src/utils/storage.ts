@@ -15,6 +15,7 @@ export type StorageKey =
   | 'releaseNotesVersion'
   | 'adeProjectOverride'
   | 'favoriteRooms'
+  | 'pinnedBuilding'
   | 'pinnedApps'
   | 'exams'
   | 'androidWidgetTimeline';

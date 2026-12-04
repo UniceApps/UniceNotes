@@ -22,6 +22,9 @@ export interface RoomsViewContext {
   onTreeChange: () => void;
   isFavorite: (roomId: string) => boolean;
   onToggleFavorite: (roomId: string) => void;
+  // niveau épinglé : en tête de liste et ouvert par défaut
+  pinnedKey: string | null;
+  onTogglePin: (key: string, name: string) => void;
 }
 
 interface RoomRowProps {

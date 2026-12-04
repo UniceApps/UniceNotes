@@ -1,7 +1,7 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshControl, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
 
-import { useIsFocused } from 'expo-router';
+import { useIsFocused, useNavigation } from 'expo-router';
 import { Snackbar } from 'react-native-paper';
 
 import { FavoriteRooms } from '@/src/components/rooms/FavoriteRooms';
@@ -16,6 +16,7 @@ import { HeaderButton } from '@/src/components/ui/ScreenHeader';
 import { SectionTitle } from '@/src/components/ui/SectionTitle';
 import { Bone, Skeleton } from '@/src/components/ui/Skeleton';
 import { MAX_FAVORITE_ROOMS, useFavoriteRooms } from '@/src/hooks/useFavoriteRooms';
+import { usePinnedBuilding } from '@/src/hooks/usePinnedBuilding';
 import { useRoomsSnapshot } from '@/src/hooks/useRoomsSnapshot';
 import { getStatusColors, useAppTheme } from '@/src/theme';
 import type { RoomBooking } from '@/src/types';
@@ -37,12 +38,15 @@ export default function FreeRoomsScreen() {
   const theme = useAppTheme();
   const colors = getStatusColors(theme);
   const focused = useIsFocused();
+  const navigation = useNavigation();
 
   const { snapshot, clock, loading, failed, reload } = useRoomsSnapshot(focused);
   const [duration, setDuration] = useState(DEFAULT_DURATION);
   const [onlyFree, setOnlyFree] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const favorites = useFavoriteRooms(snapshot?.rooms);
+  const pinned = usePinnedBuilding();
+  const [treeKey, setTreeKey] = useState(0);
 
   const scrollRef = useRef<ScrollViewInstance>(null);
   const scrollY = useRef(0);
@@ -90,6 +94,20 @@ export default function FreeRoomsScreen() {
     }
   }
 
+  // onglet quitté : l'arbre se rouvrira sur le niveau épinglé
+  useEffect(
+    () =>
+      navigation.addListener('blur', () => {
+        if (pinned.key) setTreeKey((key) => key + 1);
+      }),
+    [navigation, pinned.key],
+  );
+
+  function togglePin(key: string, name: string) {
+    haptics('selection');
+    setNotice(pinned.toggle(key) ? `${name} épinglé en haut de la liste` : `${name} n'est plus épinglé`);
+  }
+
   // remonte au début de l'arbre quand ouvrir ou fermer un niveau change sa hauteur
   function keepTreeInView() {
     const scrollView = scrollRef.current?.getNativeScrollRef();
@@ -110,6 +128,8 @@ export default function FreeRoomsScreen() {
     onTreeChange: keepTreeInView,
     isFavorite: (roomId) => favorites.ids.includes(roomId),
     onToggleFavorite: toggleFavorite,
+    pinnedKey: pinned.key ?? null,
+    onTogglePin: togglePin,
   };
 
   const updatedAt = snapshot ? formatTime(getParisClock(new Date(snapshot.fetchedAt)).minutes) : null;
@@ -186,7 +206,7 @@ export default function FreeRoomsScreen() {
         />
       )}
 
-      {snapshot && (
+      {snapshot && pinned.key !== undefined && (
         <View ref={treeRef}>
           <SectionTitle title="Campus" />
           {view.length === 0 ? (
@@ -198,7 +218,7 @@ export default function FreeRoomsScreen() {
               />
             </Card>
           ) : (
-            <RoomTree nodes={view} ctx={ctx} />
+            <RoomTree key={treeKey} nodes={view} ctx={ctx} />
           )}
         </View>
       )}

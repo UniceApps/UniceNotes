@@ -23,6 +23,11 @@ const CHANGEOVER_MIN = 15;
 const OTHER_ROOMS = 'Autres salles';
 const KEY_SEPARATOR = '\u001f';
 
+// le niveau nodeKey est target ou l'un de ses parents
+export function isOnPath(nodeKey: string, target: string | null | undefined): boolean {
+  return !!target && (target === nodeKey || target.startsWith(nodeKey + KEY_SEPARATOR));
+}
+
 // heure de Paris : ADE écrit les heures des événements dans le fuseau du campus
 export interface ParisClock {
   // minutes depuis minuit
