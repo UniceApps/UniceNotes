@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { Button, Icon, Text } from 'react-native-paper';
 
-import { IconBadge } from '@/src/components/ui/IconBadge';
 import { Sheet } from '@/src/components/ui/Sheet';
+import { SheetContent } from '@/src/components/ui/SheetContent';
 import { APP_VERSION, IS_BETA, LINKS, RELEASE_NOTES } from '@/src/constants/config';
 import { fetchApiStatus, isUpdateAvailable } from '@/src/services/uniceapi';
 import { useAppTheme } from '@/src/theme';
@@ -13,9 +13,7 @@ import { openURL } from '@/src/utils/browser';
 import { storage } from '@/src/utils/storage';
 
 type Announcement =
-  | { kind: 'alert'; title: string; message: string }
-  | { kind: 'update'; version: string }
-  | { kind: 'release' };
+  { kind: 'alert'; title: string; message: string } | { kind: 'update'; version: string } | { kind: 'release' };
 
 // laisse l'accueil apparaître avant la première annonce
 const OPEN_DELAY_MS = 1200;
@@ -61,15 +59,15 @@ export function AnnouncementSheet() {
   return (
     <Sheet sheetRef={sheetRef} onClose={() => setQueue((items) => items.slice(1))}>
       {current?.kind === 'alert' && (
-        <Content icon="bullhorn-outline" title={current.title} text={current.message}>
+        <SheetContent icon="bullhorn-outline" title={current.title} text={current.message}>
           <Button mode="contained" icon="check" onPress={close}>
             Compris
           </Button>
-        </Content>
+        </SheetContent>
       )}
 
       {current?.kind === 'update' && (
-        <Content
+        <SheetContent
           icon="download-outline"
           title="Mise à jour disponible"
           text={`UniceNotes ${current.version} est disponible : mets à jour l'application pour profiter des dernières nouveautés et corrections.`}
@@ -80,11 +78,11 @@ export function AnnouncementSheet() {
           <Button mode="contained-tonal" onPress={close}>
             Plus tard
           </Button>
-        </Content>
+        </SheetContent>
       )}
 
       {current?.kind === 'release' && (
-        <Content icon="party-popper" title={RELEASE_NOTES.title}>
+        <SheetContent icon="party-popper" title={RELEASE_NOTES.title}>
           <View style={{ gap: 12, marginBottom: 8 }}>
             {RELEASE_NOTES.items.map((item) => (
               <ReleaseItem key={item.text} {...item} />
@@ -93,27 +91,9 @@ export function AnnouncementSheet() {
           <Button mode="contained" icon="check" onPress={close}>
             Fermer
           </Button>
-        </Content>
+        </SheetContent>
       )}
     </Sheet>
-  );
-}
-
-function Content({ icon, title, text, children }: { icon: string; title: string; text?: string; children: ReactNode }) {
-  const theme = useAppTheme();
-  return (
-    <View style={{ gap: 8 }}>
-      <IconBadge icon={icon} size={48} />
-      <Text variant="headlineSmall" style={{ marginTop: 8 }}>
-        {title}
-      </Text>
-      {text && (
-        <Text variant="bodyLarge" style={{ color: theme.colors.onSurfaceVariant, marginBottom: 8 }}>
-          {text}
-        </Text>
-      )}
-      <View style={{ gap: 8, marginTop: 8 }}>{children}</View>
-    </View>
   );
 }
 

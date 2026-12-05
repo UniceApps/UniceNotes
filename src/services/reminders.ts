@@ -1,8 +1,9 @@
-import { Alert, Linking, Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 
+import { showAlert } from '@/src/components/ui/AlertSheet';
 import type { CalendarEvent } from '@/src/types';
 import { DAY_MS, formatClock } from '@/src/utils/date';
 import { getCourseUrl } from '@/src/utils/deeplink';
@@ -56,10 +57,15 @@ export async function hasReminderPermission(): Promise<boolean> {
 
 // notifications refusées par le système : renvoie vers les réglages
 export function alertNotificationsDenied(message: string): void {
-  Alert.alert('Notifications désactivées', message, [
-    { text: 'Plus tard', style: 'cancel' },
-    { text: 'Réglages', onPress: () => Linking.openSettings() },
-  ]);
+  showAlert({
+    title: 'Notifications désactivées',
+    message,
+    icon: 'bell-off-outline',
+    buttons: [
+      { text: 'Plus tard', style: 'cancel' },
+      { text: 'Réglages', onPress: () => Linking.openSettings() },
+    ],
+  });
 }
 
 function buildContent(event: CalendarEvent): Notifications.NotificationContentInput {

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, RefreshControl, View } from 'react-native';
+import { RefreshControl, View } from 'react-native';
 
 import { Button, HelperText, Text, TextInput } from 'react-native-paper';
 
 import { EntAppIcon } from '@/src/components/ent/EntAppIcon';
 import { formatEuros, formatIzlyStatus } from '@/src/components/izly/format';
 import { IzlyPaySheet, type IzlyPayHandle } from '@/src/components/izly/IzlyPaySheet';
+import { showAlert } from '@/src/components/ui/AlertSheet';
 import { Banner } from '@/src/components/ui/Banner';
 import { Card } from '@/src/components/ui/Card';
 import { ListGroup, ListItem } from '@/src/components/ui/ListGroup';
@@ -59,17 +60,22 @@ export default function IzlyScreen() {
 
   function logout() {
     haptics('warning');
-    Alert.alert('Déconnecter Izly', "Ton compte Izly sera retiré de l'app. Tu pourras le reconnecter à tout moment.", [
-      { text: 'Annuler', style: 'cancel' },
-      {
-        text: 'Déconnecter',
-        style: 'destructive',
-        onPress: async () => {
-          await logoutIzly();
-          haptics('success');
+    showAlert({
+      title: 'Déconnecter Izly',
+      message: "Ton compte Izly sera retiré de l'app. Tu pourras le reconnecter à tout moment.",
+      icon: 'logout',
+      buttons: [
+        { text: 'Annuler', style: 'cancel' },
+        {
+          text: 'Déconnecter',
+          style: 'destructive',
+          onPress: async () => {
+            await logoutIzly();
+            haptics('success');
+          },
         },
-      },
-    ]);
+      ],
+    });
   }
 
   const name = izly.session ? `${izly.session.firstName} ${izly.session.lastName}`.trim() : '';
@@ -293,8 +299,8 @@ function ConnectForm({
       <Card style={{ gap: 12 }}>
         <Text variant="titleMedium">Colle le lien reçu d&apos;Izly</Text>
         <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-          Izly vient d&apos;envoyer un lien de connexion par SMS ou par e-mail. Appuie longuement dessus, copie-le
-          puis colle-le ici. Ne l&apos;ouvre pas : il connecterait l&apos;app Izly à la place.
+          Izly vient d&apos;envoyer un lien de connexion par SMS ou par e-mail. Appuie longuement dessus, copie-le puis
+          colle-le ici. Ne l&apos;ouvre pas : il connecterait l&apos;app Izly à la place.
         </Text>
         <View>
           <TextInput
