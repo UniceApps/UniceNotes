@@ -1,0 +1,220 @@
+import { useSyncExternalStore } from 'react';
+
+import {
+  fetchGrades,
+  loginWithCas,
+  loginWithToken,
+  PronoteError,
+  pronoteJournal,
+  type PronoteAccount,
+  type PronoteErrorKind,
+  type PronoteGrades,
+  type PronoteSession,
+} from '@/src/services/pronote';
+import { IS_BETA } from '@/src/constants/config';
+import type { UnicaProfile } from '@/src/services/unica';
+import { secureStorage, storage } from '@/src/utils/storage';
+
+interface UnicaState {
+  // infos du compte lues sur le cas, absentes si la page n'a pas pu être lue
+  profile: UnicaProfile | null;
+  // jeton pronotecampus enregistré : les notes sont disponibles
+  pronote: boolean;
+  // pronotecampus a refusé le compte à la connexion (étudiant hors polytech) : plus d'invitation
+  pronoteUnavailable: boolean;
+  // nom donné par pronotecampus
+  name: string | null;
+  grades: PronoteGrades | null;
+  loading: boolean;
+  error: { kind: PronoteErrorKind; message: string } | null;
+}
+
+const EMPTY: UnicaState = {
+  profile: null,
+  pronote: false,
+  pronoteUnavailable: false,
+  name: null,
+  grades: null,
+  loading: false,
+  error: null,
+};
+
+// partagé hors de React : les notes, la connexion, le compte et la configuration initiale le lisent
+let state = EMPTY;
+let account: PronoteAccount | null = null;
+let session: PronoteSession | null = null;
+// une seule connexion à la fois : le jeton ne sert qu'une fois
+let connecting: Promise<PronoteSession> | null = null;
+const listeners = new Set<() => void>();
+
+function emit(patch: Partial<UnicaState>): void {
+  state = { ...state, ...patch };
+  listeners.forEach((listener) => listener());
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function read<T>(raw: string | null, valid: (value: any) => boolean): T | null {
+  try {
+    const value = JSON.parse(raw ?? 'null');
+    return valid(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+// mode bêta : le journal survit à la relance, pour voir la connexion qui l'a précédée
+function saveJournal(): void {
+  if (IS_BETA) storage.set('pronoteJournal', JSON.stringify(pronoteJournal)).catch(() => {});
+}
+
+async function restoreJournal(): Promise<void> {
+  if (!IS_BETA) return;
+  const previous = read<string[]>(await storage.get('pronoteJournal').catch(() => null), Array.isArray);
+  if (previous?.length) pronoteJournal.unshift(...previous.slice(-30), '— relance —');
+}
+
+// lu une seule fois, avant le premier rendu (voir app/_layout.tsx)
+export async function loadUnicaAccount(): Promise<void> {
+  const [rawAccount, rawProfile, unavailable] = await Promise.all([
+    secureStorage.get('pronote').catch(() => null),
+    secureStorage.get('unica').catch(() => null),
+    storage.get('pronoteUnavailable').catch(() => null),
+    restoreJournal(),
+  ]);
+  account = read<PronoteAccount>(rawAccount, (value) => !!(value?.login && value.token && value.device));
+  const profile = read<UnicaProfile>(rawProfile, (value) => !!value?.login);
+  emit({
+    ...EMPTY,
+    profile,
+    pronote: account !== null,
+    pronoteUnavailable: account === null && unavailable === '1',
+    name: account?.name ?? null,
+  });
+}
+
+async function save(next: PronoteAccount): Promise<void> {
+  account = next;
+  await secureStorage.set('pronote', JSON.stringify(account));
+}
+
+function toError(error: unknown): UnicaState['error'] {
+  if (error instanceof PronoteError) return { kind: error.kind, message: error.message };
+  console.warn('[pronote]', error);
+  return { kind: 'server', message: 'Réponse inattendue de PronoteCampus.' };
+}
+
+function connect(): Promise<PronoteSession> {
+  const current = account;
+  if (!current?.token) return Promise.reject(new PronoteError('credentials', 'Reconnecte-toi avec ton compte UniCA.'));
+  connecting ??= loginWithToken(current, save)
+    .then((fresh) => (session = fresh))
+    .catch(async (error) => {
+      // jeton refusé : plus d'essai jusqu'à la prochaine connexion, chaque refus rapproche du blocage du compte
+      if (error instanceof PronoteError && error.kind === 'credentials') await save({ ...current, token: '' });
+      throw error;
+    })
+    .finally(() => {
+      connecting = null;
+      saveJournal();
+    });
+  return connecting;
+}
+
+export interface UnicaSignIn {
+  profile: UnicaProfile | null;
+  // pronotecampus a refusé la connexion, le compte unica et l'edt sont quand même enregistrés
+  pronoteError: UnicaState['error'];
+  // appareil enregistré par le qr code : pas besoin de repasser par le cas au prochain lancement
+  silent: boolean;
+}
+
+// ticketUrl : retour du cas vers pronotecampus, null si le cas refuse ce service au compte ;
+// webTicket : second ticket, pour l'espace web ; profile : infos lues sur le cas ensuite
+export async function signInUnica(
+  ticketUrl: string | null,
+  webTicket: () => Promise<string | null>,
+  profile: () => Promise<UnicaProfile | null>,
+): Promise<UnicaSignIn> {
+  emit({ loading: true, error: null });
+  try {
+    let pronoteError: unknown = new PronoteError('unavailable', "PronoteCampus n'est pas disponible pour ton compte.");
+    const result = ticketUrl
+      ? await loginWithCas(ticketUrl, webTicket, save).catch((error) => {
+          pronoteError = error;
+          return null;
+        })
+      : null;
+    // sans pronotecampus, le compte et son numéro étudiant suffisent pour l'edt
+    const next = (await profile()) ?? state.profile;
+    if (!result && !next) throw pronoteError;
+    if (next) await secureStorage.set('unica', JSON.stringify(next));
+    if (result) session = result.session;
+    // refus du compte, pas une panne : plus d'invitation à connecter pronotecampus
+    const unavailable = !result && !(pronoteError instanceof PronoteError && pronoteError.kind === 'network');
+    await (unavailable ? storage.set('pronoteUnavailable', '1') : storage.remove('pronoteUnavailable')).catch(() => {});
+    emit({
+      profile: next,
+      pronote: account !== null,
+      pronoteUnavailable: unavailable,
+      name: result?.name || state.name,
+      grades: result ? null : state.grades,
+    });
+    return {
+      profile: next,
+      pronoteError: result ? null : toError(pronoteError),
+      silent: result?.silent ?? false,
+    };
+  } catch (error) {
+    emit({ error: toError(error) });
+    throw error;
+  } finally {
+    saveJournal();
+    emit({ loading: false });
+  }
+}
+
+export async function signOutUnica(): Promise<void> {
+  account = null;
+  session = null;
+  emit(EMPTY);
+  await Promise.all([
+    secureStorage.remove('pronote'),
+    secureStorage.remove('unica'),
+    storage.remove('pronoteUnavailable').catch(() => {}),
+  ]);
+}
+
+// notes de la période, la période en cours par défaut ; une session expirée est rouverte une fois
+export async function loadGrades(periodId?: string): Promise<void> {
+  if (!account || state.loading) return;
+  emit({ loading: true, error: null });
+  try {
+    const reused = session !== null;
+    try {
+      emit({ grades: await fetchGrades(session ?? (await connect()), periodId) });
+    } catch (error) {
+      if (!reused || (error instanceof PronoteError && error.kind === 'credentials')) throw error;
+      session = null;
+      emit({ grades: await fetchGrades(await connect(), periodId) });
+    }
+  } catch (error) {
+    // jeton refusé : la session de l'app n'existe plus, il faut repasser par le cas
+    if (error instanceof PronoteError && error.kind === 'credentials') session = null;
+    emit({ error: toError(error) });
+  } finally {
+    emit({ loading: false });
+  }
+}
+
+export function useUnica(): UnicaState {
+  return useSyncExternalStore(subscribe, () => state);
+}
+
+// l'edt suit le compte unica quand il donne un numéro étudiant ou une formation
+export function isEdtLocked(unica: UnicaState): boolean {
+  return !!(unica.profile?.studentId || unica.profile?.program);
+}

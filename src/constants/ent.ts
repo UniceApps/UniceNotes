@@ -59,6 +59,7 @@ export const ENT_APPS: EntApp[] = [
     // version mobile, faite pour l'écran d'un téléphone
     url: LINKS.pronote,
     native: 'hyperplanning://',
+    screen: '/grades',
   },
   {
     id: 'iut-notes',

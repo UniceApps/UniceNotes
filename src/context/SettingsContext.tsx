@@ -3,8 +3,8 @@ import { createContext, useContext, useState, type ReactNode } from 'react';
 import { resetExams } from '@/src/hooks/useExams';
 import { logoutIzly } from '@/src/hooks/useIzly';
 import { resetPinnedApps } from '@/src/hooks/usePinnedApps';
+import { signOutUnica } from '@/src/hooks/useUnica';
 import { clearCalendarCache } from '@/src/services/calendar-cache';
-import { clearWebSession } from '@/src/services/webSession';
 import { resetTheme } from '@/src/theme';
 import { setHapticsEnabled } from '@/src/utils/haptics';
 import { secureStorage, storage } from '@/src/utils/storage';
@@ -14,6 +14,8 @@ export interface Settings {
   adeid: string | null;
   haptics: boolean;
   holidays: boolean;
+  // tuile izly (qr code ou invitation) sur l'accueil
+  izlyHome: boolean;
   liveActivities: boolean;
   notifications: boolean;
   oobeCompleted: boolean;
@@ -23,6 +25,7 @@ interface SettingsContextValue extends Settings {
   setAdeid: (adeid: string) => void;
   setHaptics: (on: boolean) => void;
   setHolidays: (on: boolean) => void;
+  setIzlyHome: (on: boolean) => void;
   setLiveActivities: (on: boolean) => void;
   setNotifications: (on: boolean) => void;
   setOobeCompleted: (done: boolean) => void;
@@ -33,6 +36,7 @@ const DEFAULT_SETTINGS: Settings = {
   adeid: null,
   haptics: true,
   holidays: true,
+  izlyHome: true,
   liveActivities: true,
   notifications: true,
   oobeCompleted: false,
@@ -42,10 +46,11 @@ const SettingsContext = createContext<SettingsContextValue | null>(null);
 
 // lu une seule fois, avant le premier rendu (voir app/_layout.tsx)
 export async function loadSettings(): Promise<Settings> {
-  const [adeid, haptics, holidays, liveActivities, notifications, oobeCompleted] = await Promise.all([
+  const [adeid, haptics, holidays, izlyHome, liveActivities, notifications, oobeCompleted] = await Promise.all([
     secureStorage.get('adeid'),
     storage.get('haptics'),
     storage.get('holidays'),
+    storage.get('izlyHome'),
     storage.get('liveActivities'),
     storage.get('notifications'),
     storage.get('oobeCompleted'),
@@ -59,6 +64,7 @@ export async function loadSettings(): Promise<Settings> {
     adeid: code,
     haptics: haptics !== 'false',
     holidays: holidays !== 'false',
+    izlyHome: izlyHome !== 'false',
     liveActivities: liveActivities !== 'false',
     notifications: notifications !== 'false',
     // un edt déjà configuré vient d'une version sans configuration initiale
@@ -91,6 +97,11 @@ export function SettingsProvider({ initial, children }: { initial: Settings; chi
       storage.set('holidays', String(on));
     },
 
+    setIzlyHome(on) {
+      update({ izlyHome: on });
+      storage.set('izlyHome', String(on));
+    },
+
     setLiveActivities(on) {
       update({ liveActivities: on });
       storage.set('liveActivities', String(on));
@@ -109,7 +120,7 @@ export function SettingsProvider({ initial, children }: { initial: Settings; chi
 
     async clearAllData() {
       // connexions aux services de l'ENT comprises
-      await Promise.all([secureStorage.remove('adeid'), storage.clear(), clearWebSession(), logoutIzly()]);
+      await Promise.all([secureStorage.remove('adeid'), storage.clear(), logoutIzly(), signOutUnica()]);
       clearCalendarCache();
       resetTheme();
       resetPinnedApps();

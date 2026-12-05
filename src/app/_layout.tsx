@@ -12,10 +12,12 @@ import { Provider as PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { DeepLinkHandler } from '@/src/components/DeepLinkHandler';
+import { AlertHost } from '@/src/components/ui/AlertSheet';
 import { CalendarProvider } from '@/src/context/CalendarContext';
 import { loadSettings, SettingsProvider, type Settings } from '@/src/context/SettingsContext';
 import { loadExams } from '@/src/hooks/useExams';
 import { loadPinnedApps } from '@/src/hooks/usePinnedApps';
+import { loadUnicaAccount } from '@/src/hooks/useUnica';
 import { getNavigationTheme, loadThemePreference, useAppTheme } from '@/src/theme';
 
 // l'écran de lancement natif reste affiché pendant le chargement
@@ -28,6 +30,7 @@ async function prepare(): Promise<Settings> {
     loadThemePreference(),
     loadPinnedApps(),
     loadExams(),
+    loadUnicaAccount(),
     Font.loadAsync({ BricolageGrotesque: require('../assets/bricolage-grotesque.ttf') }),
     // une erreur de Measure ne doit pas bloquer le démarrage
     Measure.init({ config: new MeasureConfig({}) }).catch(console.warn),
@@ -65,12 +68,13 @@ export default function RootLayout() {
                 {/* les feuilles s'affichent au-dessus de la barre d'onglets */}
                 <BottomSheetModalProvider>
                   <DeepLinkHandler />
+                  <AlertHost />
                   <Stack screenOptions={{ headerShown: false }}>
                     <Stack.Screen name="index" />
                     <Stack.Screen name="oobe" options={{ gestureEnabled: false }} />
                     {/* paramètres ouverts pendant la configuration initiale, avant les onglets */}
                     <Stack.Screen name="oobe/settings" />
-                    {/* accueil, emploi du temps, salles libres, ENT et paramètres */}
+                    {/* accueil, emploi du temps, notes, ENT et paramètres */}
                     <Stack.Screen name="(tabs)" options={{ gestureEnabled: false }} />
                     {/* le calendrier se fait défiler à l'horizontale : pas de retour par glissement */}
                     <Stack.Screen name="edt/[code]" options={{ gestureEnabled: false }} />
@@ -79,6 +83,11 @@ export default function RootLayout() {
                     <Stack.Screen name="edt-config" options={{ presentation: 'modal' }} />
                     {/* poussé, pas en modale : la feuille de paiement s'affiche par-dessus */}
                     <Stack.Screen name="izly" />
+                    {/* ouvertes depuis l'emploi du temps */}
+                    <Stack.Screen name="free-rooms" />
+                    {/* compte UniCA et connexion au cas de l'université */}
+                    <Stack.Screen name="unica" options={{ presentation: 'modal' }} />
+                    <Stack.Screen name="unica-login" options={{ presentation: 'modal' }} />
                   </Stack>
                 </BottomSheetModalProvider>
                 <StatusBar style="auto" />

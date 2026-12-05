@@ -19,9 +19,15 @@ export type StorageKey =
   | 'pinnedBuilding'
   | 'pinnedApps'
   | 'exams'
-  | 'androidWidgetTimeline';
+  | 'androidWidgetTimeline'
+  | 'izlyInviteDismissed'
+  | 'setupInvitesDismissed'
+  | 'pronoteUnavailable'
+  | 'izlyHome'
+  // mode bêta uniquement
+  | 'pronoteJournal';
 
-export type SecureKey = 'adeid' | 'izly';
+export type SecureKey = 'adeid' | 'izly' | 'pronote' | 'unica';
 
 export const storage = {
   get: (key: StorageKey) => AsyncStorage.getItem(key),

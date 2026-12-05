@@ -23,16 +23,18 @@ import lightBackground from '@/src/assets/lottie/background_login_light.json';
 import { IconPicker, ThemePicker } from '@/src/components/appearance/AppearancePickers';
 import { APP_VERSION, LINKS } from '@/src/constants/config';
 import { useSettings } from '@/src/context/SettingsContext';
+import { useUnica } from '@/src/hooks/useUnica';
 import { hasReminderPermission, NOTIFICATIONS_SUPPORTED, requestReminderPermission } from '@/src/services/reminders';
 import { useAppTheme } from '@/src/theme';
 import { openURL } from '@/src/utils/browser';
 import { haptics } from '@/src/utils/haptics';
 import { storage } from '@/src/utils/storage';
 
-type Step = 'welcome' | 'edt' | 'notifications' | 'appearance';
+type Step = 'welcome' | 'unica' | 'edt' | 'notifications' | 'appearance';
 // pas d'étape notifications sur le web
 const STEPS: Step[] = [
   'welcome',
+  'unica',
   'edt',
   ...(NOTIFICATIONS_SUPPORTED ? (['notifications'] as const) : []),
   'appearance',
@@ -93,8 +95,9 @@ export default function OobeScreen() {
         <StepDots step={step} />
         <Animated.View key={step} entering={FadeInRight.duration(300)} exiting={FadeOutLeft.duration(200)}>
           {step === 'welcome' && (
-            <Welcome onNext={() => goTo('edt')} onSettings={() => router.push('/oobe/settings')} />
+            <Welcome onNext={() => goTo('unica')} onSettings={() => router.push('/oobe/settings')} />
           )}
+          {step === 'unica' && <UnicaStep onSignIn={() => router.push('/unica-login')} onNext={() => goTo('edt')} />}
           {step === 'edt' && (
             <EdtStep
               adeid={adeid}
@@ -142,6 +145,61 @@ function Welcome({ onNext, onSettings }: { onNext: () => void; onSettings: () =>
   );
 }
 
+// le compte unica configure aussi l'edt individuel : mis en avant avant l'étape edt
+function UnicaStep({ onSignIn, onNext }: { onSignIn: () => void; onNext: () => void }) {
+  const unica = useUnica();
+  const name = unica.profile?.name ?? unica.name;
+  const connected = unica.profile !== null || unica.pronote;
+
+  return (
+    <StepContent
+      label={stepLabel('unica')}
+      title="Ton compte UniCA"
+      text="Connecte-toi avec tes identifiants de l'université : ton emploi du temps se configure tout seul et tes notes s'affichent dans l'app."
+    >
+      {connected ? (
+        <>
+          <Done text={name ? `Connecté · ${name}` : 'Compte connecté'} />
+          <Button mode="contained" icon="arrow-right" contentStyle={{ flexDirection: 'row-reverse' }} onPress={onNext}>
+            Suivant
+          </Button>
+        </>
+      ) : (
+        <>
+          <Button mode="contained" icon="account-school-outline" onPress={onSignIn}>
+            Se connecter avec UniCA
+          </Button>
+          <Button mode="text" onPress={onNext}>
+            Plus tard
+          </Button>
+        </>
+      )}
+    </StepContent>
+  );
+}
+
+// étape déjà faite
+function Done({ text }: { text: string }) {
+  const theme = useAppTheme();
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        padding: 12,
+        borderRadius: 16,
+        backgroundColor: theme.colors.primaryContainer,
+      }}
+    >
+      <Icon source="check-circle" size={24} color={theme.colors.primary} />
+      <Text variant="titleMedium" style={{ flex: 1, color: theme.colors.onPrimaryContainer }}>
+        {text}
+      </Text>
+    </View>
+  );
+}
+
 function EdtStep({
   adeid,
   onConfigure,
@@ -151,7 +209,6 @@ function EdtStep({
   onConfigure: () => void;
   onNext: () => void;
 }) {
-  const theme = useAppTheme();
   return (
     <StepContent
       label={stepLabel('edt')}
@@ -160,21 +217,7 @@ function EdtStep({
     >
       {adeid ? (
         <>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 12,
-              padding: 12,
-              borderRadius: 16,
-              backgroundColor: theme.colors.primaryContainer,
-            }}
-          >
-            <Icon source="check-circle" size={24} color={theme.colors.primary} />
-            <Text variant="titleMedium" style={{ flex: 1, color: theme.colors.onPrimaryContainer }}>
-              Connecté avec {adeid}
-            </Text>
-          </View>
+          <Done text={`Connecté avec ${adeid}`} />
           <Button mode="contained" icon="arrow-right" contentStyle={{ flexDirection: 'row-reverse' }} onPress={onNext}>
             Suivant
           </Button>
@@ -194,7 +237,6 @@ function EdtStep({
 }
 
 function NotificationsStep({ onNext }: { onNext: () => void }) {
-  const theme = useAppTheme();
   const { setNotifications } = useSettings();
   const [granted, setGranted] = useState(false);
 
@@ -217,21 +259,7 @@ function NotificationsStep({ onNext }: { onNext: () => void }) {
     >
       {granted ? (
         <>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 12,
-              padding: 12,
-              borderRadius: 16,
-              backgroundColor: theme.colors.primaryContainer,
-            }}
-          >
-            <Icon source="check-circle" size={24} color={theme.colors.primary} />
-            <Text variant="titleMedium" style={{ flex: 1, color: theme.colors.onPrimaryContainer }}>
-              Notifications activées
-            </Text>
-          </View>
+          <Done text="Notifications activées" />
           <Button mode="contained" icon="arrow-right" contentStyle={{ flexDirection: 'row-reverse' }} onPress={onNext}>
             Suivant
           </Button>

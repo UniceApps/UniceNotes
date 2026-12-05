@@ -12,6 +12,8 @@ All keys are listed in `src/utils/storage.ts`.
 Encrypted storage backed by the iOS Keychain / Android Keystore.
 
 - `adeid`: ADE timetable code, either a student number or a program id ending with `-VET`
+- `pronote`: PronoteCampus account (login, single-use app token renewed at each sign-in, device id, browser id, name); the password is typed on the university CAS page and never reaches the app, and grades stay in memory only
+- `unica`: UniCA account details read from the university CAS success page after sign-in (CAS login, student number, name, email, program code, enrolment year, account end date); the student card id is never kept; removed on sign-out
 - `izly`: Izly session (tokens, QR code signing key, one-time code seed and counter, 6-digit secret code, name) and last known balance; removed on sign-out
 
 ## AsyncStorage
@@ -38,6 +40,11 @@ Unencrypted key-value storage for non-sensitive preferences.
 - `pinnedApps`: ids of the ENT services pinned to the home screen's quick access (3 max)
 - `exams`: ADE ids of the classes marked as exams (DS), reminded by a local notification 24 h before
 - `androidWidgetTimeline`: upcoming classes read by the Android widget
+- `izlyHome`: `false` when the Izly tile (QR code or invitation) is hidden from the home screen
+- `izlyInviteDismissed`: `1` once the home screen's invitation to add an Izly account has been closed
+- `pronoteUnavailable`: `1` when PronoteCampus refused the UniCA account at sign-in (students outside Polytech), so the app stops inviting to connect it
+- `setupInvitesDismissed`: JSON list of the home screen invitations closed by the user (`edt`, `pronote`)
+- `pronoteJournal`: beta mode only (`IS_BETA`), PronoteCampus connection steps (no login, password or token, only short token fingerprints), kept across launches to debug sign-in
 
 ## File system
 

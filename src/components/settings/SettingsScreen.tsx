@@ -1,16 +1,18 @@
 import { useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { Button, Snackbar, Switch, Text } from 'react-native-paper';
 
+import { showAlert } from '@/src/components/ui/AlertSheet';
 import { ListGroup, ListItem } from '@/src/components/ui/ListGroup';
 import { Screen } from '@/src/components/ui/Screen';
 import { SectionTitle } from '@/src/components/ui/SectionTitle';
 import { Watermark } from '@/src/components/ui/Watermark';
 import { APP_VERSION, BUILD_COMMIT, IS_BETA, LINKS } from '@/src/constants/config';
 import { useSettings } from '@/src/context/SettingsContext';
+import { useUnica } from '@/src/hooks/useUnica';
 import { alertNotificationsDenied, NOTIFICATIONS_SUPPORTED, requestReminderPermission } from '@/src/services/reminders';
 import { LIVE_ACTIVITIES_SUPPORTED } from '@/src/services/widgets';
 import { useAppTheme } from '@/src/theme';
@@ -22,9 +24,11 @@ export function SettingsScreen({ tab = false }: { tab?: boolean }) {
   const router = useRouter();
   const theme = useAppTheme();
   const settings = useSettings();
+  const unica = useUnica();
+  const unicaName = unica.profile?.name ?? unica.name;
   const [notice, setNotice] = useState<string | null>(null);
 
-  function navigate(href: '/appearance' | '/servers' | '/edt-config') {
+  function navigate(href: '/appearance' | '/servers' | '/edt-config' | '/unica') {
     haptics('light');
     router.push(href);
   }
@@ -45,9 +49,7 @@ export function SettingsScreen({ tab = false }: { tab?: boolean }) {
     const allowed = !on || (await requestReminderPermission());
     settings.setNotifications(on);
     if (!allowed) {
-      alertNotificationsDenied(
-        'Autorise les notifications de UniceNotes dans les réglages pour recevoir des rappels.',
-      );
+      alertNotificationsDenied('Autorise les notifications de UniceNotes dans les réglages pour recevoir des rappels.');
     }
   }
 
@@ -65,10 +67,12 @@ export function SettingsScreen({ tab = false }: { tab?: boolean }) {
 
   function deleteAllData() {
     haptics('warning');
-    Alert.alert(
-      'Supprimer mes données',
-      "Ton emploi du temps, tes DS, tes favoris, tes connexions aux services de l'ENT et tes réglages seront effacés de l'appareil. Cette action est irréversible.",
-      [
+    showAlert({
+      title: 'Supprimer mes données',
+      message:
+        "Ton emploi du temps, tes DS, tes favoris, tes connexions aux services de l'ENT et tes réglages seront effacés de l'appareil. Cette action est irréversible.",
+      icon: 'delete-outline',
+      buttons: [
         { text: 'Annuler', style: 'cancel' },
         {
           text: 'Supprimer',
@@ -80,7 +84,7 @@ export function SettingsScreen({ tab = false }: { tab?: boolean }) {
           },
         },
       ],
-    );
+    });
   }
 
   return (
@@ -98,6 +102,12 @@ export function SettingsScreen({ tab = false }: { tab?: boolean }) {
       <View>
         <SectionTitle title="Préférences" />
         <ListGroup>
+          <ListItem
+            icon="account-school-outline"
+            title="Compte UniCA"
+            subtitle={unicaName ? `Connecté · ${unicaName}` : 'Notes et emploi du temps, non connecté'}
+            onPress={() => navigate('/unica')}
+          />
           <ListItem
             icon="calendar-edit"
             title="Emploi du temps"
