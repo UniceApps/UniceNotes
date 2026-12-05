@@ -31,6 +31,8 @@ yarn-error.*
 # macOS
 .DS_Store
 *.pem
+# public root certificate read by app.config.js at prebuild
+!src/assets/certs/*.pem
 
 # local env files
 .env
@@ -41,10 +43,9 @@ yarn-error.*
 
 app-example
 
-# generated native folders
+# generated native folders (modules/ holds the local native modules: keep it)
 /ios
 /android
-/modules
 
 # design-sync (claude.ai/design)
 .ds-sync/
