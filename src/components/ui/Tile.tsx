@@ -51,7 +51,7 @@ export function Tile({
       style={[
         {
           flexGrow: 1,
-          flexBasis: '40%',
+          width: '40%',
           borderRadius: 24,
           padding: 16,
           backgroundColor: theme.colors.elevation.level2,
