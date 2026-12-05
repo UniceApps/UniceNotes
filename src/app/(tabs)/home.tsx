@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { RefreshControl } from 'react-native';
 
 import { useRouter } from 'expo-router';
@@ -8,10 +9,13 @@ import { HomeHeader } from '@/src/components/home/HomeHeader';
 import { NextClassCard } from '@/src/components/home/NextClassCard';
 import { QuickAccess } from '@/src/components/home/QuickAccess';
 import { UpNextList } from '@/src/components/home/UpNextList';
+import { IzlyCard } from '@/src/components/izly/IzlyCard';
+import { IzlyPaySheet, type IzlyPayHandle } from '@/src/components/izly/IzlyPaySheet';
 import { Banner } from '@/src/components/ui/Banner';
 import { Screen } from '@/src/components/ui/Screen';
 import { useSettings } from '@/src/context/SettingsContext';
 import { useAgenda } from '@/src/hooks/useAgenda';
+import { syncIzly } from '@/src/hooks/useIzly';
 import { useAppTheme } from '@/src/theme';
 import { formatExamReminder } from '@/src/utils/agenda';
 import { formatSyncTime } from '@/src/utils/date';
@@ -23,6 +27,7 @@ export default function HomeScreen() {
   const theme = useAppTheme();
   const { adeid, holidays } = useSettings();
   const agenda = useAgenda();
+  const payRef = useRef<IzlyPayHandle>(null);
 
   function editEdt() {
     haptics('light');
@@ -53,6 +58,7 @@ export default function HomeScreen() {
   function refresh() {
     haptics('medium');
     agenda.refresh();
+    syncIzly();
   }
 
   function retry() {
@@ -81,7 +87,12 @@ export default function HomeScreen() {
           />
         ) : undefined
       }
-      overlay={<AnnouncementSheet />}
+      overlay={
+        <>
+          <AnnouncementSheet />
+          <IzlyPaySheet ref={payRef} />
+        </>
+      }
     >
       {showOffline && (
         <Banner
@@ -110,6 +121,8 @@ export default function HomeScreen() {
       {agenda.later.length > 0 && agenda.dayEnd && (
         <UpNextList items={agenda.later} dayEnd={agenda.dayEnd} onPress={openTimetable} />
       )}
+
+      <IzlyCard now={agenda.now} onPay={() => payRef.current?.open()} />
 
       <QuickAccess onOpenEnt={openEnt} />
 

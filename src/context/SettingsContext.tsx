@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 
 import { resetExams } from '@/src/hooks/useExams';
+import { logoutIzly } from '@/src/hooks/useIzly';
 import { resetPinnedApps } from '@/src/hooks/usePinnedApps';
 import { clearCalendarCache } from '@/src/services/calendar-cache';
 import { clearWebSession } from '@/src/services/webSession';
@@ -108,7 +109,7 @@ export function SettingsProvider({ initial, children }: { initial: Settings; chi
 
     async clearAllData() {
       // connexions aux services de l'ENT comprises
-      await Promise.all([secureStorage.remove('adeid'), storage.clear(), clearWebSession()]);
+      await Promise.all([secureStorage.remove('adeid'), storage.clear(), clearWebSession(), logoutIzly()]);
       clearCalendarCache();
       resetTheme();
       resetPinnedApps();

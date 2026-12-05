@@ -47,9 +47,14 @@ export async function openNativeApp(id: string): Promise<boolean> {
   );
 }
 
-// service de l'ENT : son app native, sinon le navigateur de l'app dans l'onglet ENT ; from : onglet retrouvé à la fermeture
+// service de l'ENT : écran de l'app, app native ou navigateur de l'onglet ENT ; from : onglet retrouvé à la fermeture
 export async function openEntApp(id: string, from?: 'home'): Promise<void> {
   haptics('light');
+  const screen = getEntApp(id)?.screen;
+  if (screen) {
+    router.push(screen);
+    return;
+  }
   if (await openNativeApp(id)) return;
   router.push({ pathname: '/ent/browser', params: from ? { app: id, from } : { app: id } });
 }

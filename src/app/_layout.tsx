@@ -77,6 +77,8 @@ export default function RootLayout() {
                     <Stack.Screen name="appearance" options={{ presentation: 'modal' }} />
                     <Stack.Screen name="servers" options={{ presentation: 'modal' }} />
                     <Stack.Screen name="edt-config" options={{ presentation: 'modal' }} />
+                    {/* poussé, pas en modale : la feuille de paiement s'affiche par-dessus */}
+                    <Stack.Screen name="izly" />
                   </Stack>
                 </BottomSheetModalProvider>
                 <StatusBar style="auto" />

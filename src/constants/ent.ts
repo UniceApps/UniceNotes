@@ -1,4 +1,5 @@
 import type { ImageProps } from 'expo-image';
+import type { Href } from 'expo-router';
 
 import type { Tone } from '@/src/theme';
 
@@ -18,6 +19,8 @@ export interface EntApp {
   symbol: string;
   // app native ouverte à la place du navigateur si elle est installée ; {site} : adresse réelle du service
   native?: string;
+  // écran de UniceNotes ouvert à la place de l'app native et du navigateur
+  screen?: Extract<Href, string>;
 }
 
 // app native si elle est installée, sinon navigateur intégré, qui garde la connexion d'un lancement à l'autre
@@ -105,6 +108,7 @@ export const ENT_APPS: EntApp[] = [
     image: require('../assets/images/ent/izly.png'),
     url: 'https://mon-espace.izly.fr',
     native: 'izly://',
+    screen: '/izly',
   },
   {
     id: 'bu',

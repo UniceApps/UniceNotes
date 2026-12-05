@@ -12,6 +12,7 @@ All keys are listed in `src/utils/storage.ts`.
 Encrypted storage backed by the iOS Keychain / Android Keystore.
 
 - `adeid`: ADE timetable code, either a student number or a program id ending with `-VET`
+- `izly`: Izly session (tokens, QR code signing key, one-time code seed and counter, 6-digit secret code, name) and last known balance; removed on sign-out
 
 ## AsyncStorage
 

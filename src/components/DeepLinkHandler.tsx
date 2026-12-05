@@ -95,9 +95,17 @@ export function DeepLinkHandler() {
       if (router.canDismiss()) router.dismissAll();
     };
 
-    // seulement un service du catalogue, jamais une adresse venue du lien ; son app native en priorité
+    // seulement un service du catalogue, jamais une adresse venue du lien ; son écran ou son app native en priorité
     const openApp = (id: string) => {
-      if (!getEntApp(id) || (pathname === '/ent/browser' && currentApp === id)) return;
+      const app = getEntApp(id);
+      if (!app || (pathname === '/ent/browser' && currentApp === id)) return;
+      if (app.screen) {
+        if (pathname !== app.screen) {
+          reset();
+          router.push(app.screen);
+        }
+        return;
+      }
       openNativeApp(id).then((opened) => {
         if (opened) return;
         reset();

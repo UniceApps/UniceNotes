@@ -21,7 +21,7 @@ export type StorageKey =
   | 'exams'
   | 'androidWidgetTimeline';
 
-export type SecureKey = 'adeid';
+export type SecureKey = 'adeid' | 'izly';
 
 export const storage = {
   get: (key: StorageKey) => AsyncStorage.getItem(key),
