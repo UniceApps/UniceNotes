@@ -189,9 +189,10 @@ export default function HomeScreen() {
 
       <QuickAccess lunch={lunch} onOpenGrades={openGrades} onPay={openPay} onOpenEnt={openEnt} />
 
-      <SetupCarousel invites={invites} />
+      {/* rendu seulement s'il a du contenu : screen espace chaque enfant, même vide */}
+      {invites.length > 0 && <SetupCarousel invites={invites} />}
 
-      <NextClassCard agenda={agenda} onOpen={openTimetable} onSetup={editEdt} onRetry={retry} />
+      {agenda.configured && <NextClassCard agenda={agenda} onOpen={openTimetable} onSetup={editEdt} onRetry={retry} />}
 
       <Text variant="bodySmall" style={{ textAlign: 'center', color: theme.colors.onSurfaceVariant }}>
         {footer}

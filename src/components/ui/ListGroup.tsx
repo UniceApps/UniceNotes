@@ -17,7 +17,10 @@ export function ListGroup({ children }: { children: ReactNode }) {
       {items.map((item, index) => (
         <Fragment key={index}>
           {index > 0 && (
-            <View style={{ height: 1, marginLeft: 72, backgroundColor: theme.colors.outlineVariant, opacity: 0.6 }} />
+            // même retrait des deux côtés que le contenu des lignes
+            <View
+              style={{ height: 1, marginHorizontal: 16, backgroundColor: theme.colors.outlineVariant, opacity: 0.6 }}
+            />
           )}
           {item}
         </Fragment>
