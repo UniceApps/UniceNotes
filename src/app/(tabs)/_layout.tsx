@@ -51,12 +51,9 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Label>EDT</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
 
-      <NativeTabs.Trigger name="free-rooms" accessibilityLabel="Salles libres">
-        <NativeTabs.Trigger.Icon
-          sf={{ default: 'door.left.hand.closed', selected: 'door.left.hand.open' }}
-          md="meeting_room"
-        />
-        <NativeTabs.Trigger.Label>Salles</NativeTabs.Trigger.Label>
+      <NativeTabs.Trigger name="grades" accessibilityLabel="Notes">
+        <NativeTabs.Trigger.Icon sf={{ default: 'graduationcap', selected: 'graduationcap.fill' }} md="school" />
+        <NativeTabs.Trigger.Label>Notes</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="ent" accessibilityLabel="Services de l'ENT">

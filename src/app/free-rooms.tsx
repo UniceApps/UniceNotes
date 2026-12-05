@@ -136,7 +136,6 @@ export default function FreeRoomsScreen() {
 
   return (
     <Screen
-      tab
       title="Salles libres"
       subtitle={updatedAt ? `Mis à jour à ${updatedAt}` : 'Disponibilités du jour'}
       actions={<HeaderButton icon="refresh" label="Actualiser" disabled={loading} onPress={refresh} />}

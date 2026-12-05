@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { useNavigation } from 'expo-router';
+import { useNavigation, useRouter } from 'expo-router';
 import { Icon, Snackbar, Text } from 'react-native-paper';
 
 import { EntAppIcon } from '@/src/components/ent/EntAppIcon';
@@ -20,6 +20,7 @@ export default function EntScreen() {
   const theme = useAppTheme();
   const c = theme.colors;
   const navigation = useNavigation();
+  const router = useRouter();
   const pinned = usePinnedApps();
   // épingles modifiables seulement en mode modification, pour éviter les appuis par erreur
   const [editing, setEditing] = useState(false);
@@ -36,6 +37,11 @@ export default function EntScreen() {
     if (editing) return;
     haptics('medium');
     setEditing(true);
+  }
+
+  function openFreeRooms() {
+    haptics('light');
+    router.push('/free-rooms');
   }
 
   function togglePin(app: EntApp) {
@@ -67,6 +73,17 @@ export default function EntScreen() {
         </Snackbar>
       }
     >
+      <Tile
+        icon="door-open"
+        tone="secondary"
+        label="Salles libres"
+        subtitle="Trouver une salle libre maintenant"
+        aside={<Icon source="chevron-right" size={24} color={c.onSurfaceVariant} />}
+        accessibilityHint="Ouvre la recherche de salles libres"
+        style={{ width: '100%' }}
+        onPress={openFreeRooms}
+      />
+
       {editing && (
         <Banner
           icon="pin-outline"
