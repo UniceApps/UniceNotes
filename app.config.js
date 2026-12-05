@@ -1,4 +1,7 @@
-const { withAppDelegate } = require('expo/config-plugins');
+const fs = require('fs');
+const path = require('path');
+
+const { withAndroidManifest, withAppDelegate, withDangerousMod } = require('expo/config-plugins');
 
 // KSCrash (Measure) re-protects __DATA_CONST on dlopen: crashes the simulator in map_images_nolock
 const SWAP_RESET = [
@@ -36,6 +39,48 @@ const withMeasureSceneAnchor = (config) =>
     return mod;
   });
 
+// sco.polytech.unice.fr (PronoteCampus) does not send the cross-signed HARICA root: Android 13 and older reject it
+const HARICA_ROOT = 'src/assets/certs/harica-tls-rsa-root-ca-2021.pem';
+
+const networkSecurityConfig = (cleartext) => `<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+  <base-config${cleartext ? ' cleartextTrafficPermitted="true"' : ''}>
+    <trust-anchors>
+      <certificates src="system" />
+      <certificates src="@raw/harica_tls_rsa_root_ca_2021" />
+    </trust-anchors>
+  </base-config>
+</network-security-config>
+`;
+
+const withHaricaRoot = (config) => {
+  const withManifest = withAndroidManifest(config, (mod) => {
+    const application = mod.modResults.manifest.application?.[0];
+    if (application) application.$['android:networkSecurityConfig'] = '@xml/network_security_config';
+    return mod;
+  });
+  return withDangerousMod(withManifest, [
+    'android',
+    (mod) => {
+      const src = path.join(mod.modRequest.platformProjectRoot, 'app', 'src');
+      const write = (file, contents) => {
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, contents);
+      };
+      write(
+        path.join(src, 'main', 'res', 'raw', 'harica_tls_rsa_root_ca_2021.pem'),
+        fs.readFileSync(path.join(mod.modRequest.projectRoot, HARICA_ROOT)),
+      );
+      write(path.join(src, 'main', 'res', 'xml', 'network_security_config.xml'), networkSecurityConfig(false));
+      // debug builds load the bundle from Metro over http, and usesCleartextTraffic is ignored once a config exists
+      for (const variant of ['debug', 'debugOptimized']) {
+        write(path.join(src, variant, 'res', 'xml', 'network_security_config.xml'), networkSecurityConfig(true));
+      }
+      return mod;
+    },
+  ]);
+};
+
 module.exports = ({ config }) => {
   const measurePlugin = [
     '@measuresh/react-native',
@@ -50,7 +95,13 @@ module.exports = ({ config }) => {
   return {
     ...config,
     // mods run in reverse order: a fix listed before a plugin runs after it, one listed after runs before it
-    plugins: [...(config.plugins ?? []), withMeasureSimulatorFix, measurePlugin, withMeasureSceneAnchor],
+    plugins: [
+      ...(config.plugins ?? []),
+      withMeasureSimulatorFix,
+      measurePlugin,
+      withMeasureSceneAnchor,
+      withHaricaRoot,
+    ],
     extra: {
       eas: {
         projectId: 'ec0ebd57-7227-4cd2-a71e-344e0a5fffe5',
