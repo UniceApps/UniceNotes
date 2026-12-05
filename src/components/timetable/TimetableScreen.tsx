@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 
 import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 import {
@@ -20,6 +20,7 @@ import { CALENDAR_LOCALES, getCalendarTheme } from '@/src/components/timetable/c
 import { DatePicker } from '@/src/components/timetable/DatePicker';
 import { AllDayCard, EventCard } from '@/src/components/timetable/EventCard';
 import { EventSheet } from '@/src/components/timetable/EventSheet';
+import { showAlert } from '@/src/components/ui/AlertSheet';
 import { Banner } from '@/src/components/ui/Banner';
 import { HeaderButton, ScreenHeader } from '@/src/components/ui/ScreenHeader';
 import { useCalendar } from '@/src/context/CalendarContext';
@@ -27,6 +28,7 @@ import { useSettings } from '@/src/context/SettingsContext';
 import { useExams } from '@/src/hooks/useExams';
 import { useTabBarInset } from '@/src/hooks/useTabBarInset';
 import { useTemporaryCalendar } from '@/src/hooks/useTemporaryCalendar';
+import { isEdtLocked, useUnica } from '@/src/hooks/useUnica';
 import { getCourseColors, useAppTheme, type Tone } from '@/src/theme';
 import type { CalendarEvent } from '@/src/types';
 import { formatClock, formatIsoDate, formatMonth, getIsoWeek } from '@/src/utils/date';
@@ -81,6 +83,7 @@ export function TimetableScreen({ tempCode }: { tempCode: string | null }) {
   const { adeid, setAdeid, haptics: hapticsOn, holidays: holidaysOn } = useSettings();
   const calendar = useCalendar();
   const temporary = useTemporaryCalendar(tempCode);
+  const unica = useUnica();
   const exams = useExams();
   const tab = tempCode === null;
 
@@ -225,7 +228,11 @@ export function TimetableScreen({ tempCode }: { tempCode: string | null }) {
       if (loading) return;
       clearTimetableCourse();
       haptics('warning');
-      Alert.alert('Cours introuvable', "Ce cours n'est pas (ou plus) dans ton emploi du temps.");
+      showAlert({
+        title: 'Cours introuvable',
+        message: "Ce cours n'est pas (ou plus) dans ton emploi du temps.",
+        icon: 'calendar-question',
+      });
       return;
     }
     presentedHash.current = linkedHash;
@@ -241,6 +248,16 @@ export function TimetableScreen({ tempCode }: { tempCode: string | null }) {
   // remplace l'edt enregistré par l'edt temporaire, ou l'ajoute s'il n'y en a pas
   function adoptTemporary() {
     if (!tempCode) return;
+    // l'edt suit le compte unica tant qu'il est connecté
+    if (adeid && isEdtLocked(unica)) {
+      haptics('warning');
+      showAlert({
+        title: 'Emploi du temps verrouillé',
+        message: 'Ton EDT suit ton compte UniCA : déconnecte-toi de ton compte pour le remplacer.',
+        icon: 'lock-outline',
+      });
+      return;
+    }
     const apply = () => {
       haptics('success');
       setAdeid(tempCode);
@@ -252,10 +269,15 @@ export function TimetableScreen({ tempCode }: { tempCode: string | null }) {
       return;
     }
     haptics('light');
-    Alert.alert('Remplacer ton EDT ?', `L'EDT ${adeid} sera remplacé par ${tempCode}.`, [
-      { text: 'Annuler', style: 'cancel' },
-      { text: 'Remplacer', onPress: apply },
-    ]);
+    showAlert({
+      title: 'Remplacer ton EDT ?',
+      message: `L'EDT ${adeid} sera remplacé par ${tempCode}.`,
+      icon: 'swap-horizontal',
+      buttons: [
+        { text: 'Annuler', style: 'cancel' },
+        { text: 'Remplacer', onPress: apply },
+      ],
+    });
   }
 
   let banner: BannerState | null = null;

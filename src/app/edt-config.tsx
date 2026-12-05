@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Button, HelperText, Icon, Searchbar, SegmentedButtons, Switch, Text, TextInput } from 'react-native-paper';
 
+import { Banner } from '@/src/components/ui/Banner';
 import { Card } from '@/src/components/ui/Card';
 import { EmptyState } from '@/src/components/ui/EmptyState';
 import { IconBadge } from '@/src/components/ui/IconBadge';
@@ -12,6 +13,7 @@ import { Screen } from '@/src/components/ui/Screen';
 import { SectionTitle } from '@/src/components/ui/SectionTitle';
 import { useCalendar } from '@/src/context/CalendarContext';
 import { useSettings } from '@/src/context/SettingsContext';
+import { isEdtLocked, useUnica } from '@/src/hooks/useUnica';
 import { getProjectSelection, setProjectOverride, type ProjectSelection } from '@/src/services/ade';
 import { PROGRAM_SUFFIX, preloadPrograms, searchPrograms } from '@/src/services/edt';
 import type { AdeProgram } from '@/src/types';
@@ -26,7 +28,17 @@ const STUDENT_ID = /^\d{5,12}$/;
 export default function EdtConfigScreen() {
   const router = useRouter();
   const { adeid, setAdeid } = useSettings();
+  const unica = useUnica();
+  // connecté au compte unica : l'edt suit le compte
+  const locked = isEdtLocked(unica);
   const [mode, setMode] = useState<Mode>(adeid?.endsWith(PROGRAM_SUFFIX) ? 'program' : 'student');
+
+  // la modale du compte remplace celle-ci
+  function openAccount() {
+    haptics('light');
+    router.back();
+    router.push('/unica');
+  }
 
   function save(code: string) {
     haptics('success');
@@ -38,23 +50,35 @@ export default function EdtConfigScreen() {
     <Screen modal title="Emploi du temps" subtitle="Choisis l'EDT affiché dans l'app">
       {adeid && <CurrentEdt adeid={adeid} />}
 
-      <SegmentedButtons
-        value={mode}
-        onValueChange={(value) => {
-          haptics('selection');
-          setMode(value as Mode);
-        }}
-        buttons={[
-          { value: 'student', label: 'Individuel', icon: 'account' },
-          { value: 'program', label: 'Cursus', icon: 'account-group' },
-        ]}
-      />
-
-      {mode === 'student' ? (
-        <StudentForm onSave={save} />
-      ) : (
-        <ProgramSearch onSelect={save} />
+      {locked && (
+        <Banner
+          icon="lock-outline"
+          text="Ton EDT suit ton compte UniCA : déconnecte-toi de ton compte pour le modifier."
+          action={{ label: 'Compte', onPress: openAccount }}
+        />
       )}
+
+      {/* grisé et inactif tant que le compte est connecté */}
+      <View
+        pointerEvents={locked ? 'none' : 'auto'}
+        accessibilityElementsHidden={locked}
+        importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}
+        style={{ gap: 24, opacity: locked ? 0.38 : 1 }}
+      >
+        <SegmentedButtons
+          value={mode}
+          onValueChange={(value) => {
+            haptics('selection');
+            setMode(value as Mode);
+          }}
+          buttons={[
+            { value: 'student', label: 'Individuel', icon: 'account', disabled: locked },
+            { value: 'program', label: 'Cursus', icon: 'account-group', disabled: locked },
+          ]}
+        />
+
+        {mode === 'student' ? <StudentForm onSave={save} /> : <ProgramSearch onSelect={save} />}
+      </View>
 
       <ProjectPicker />
       <HolidaysToggle />
