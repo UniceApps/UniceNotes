@@ -50,6 +50,7 @@
       "expo-web-browser",
       "expo-quick-actions",
       "expo-app-intents",
+      "expo-observe",
       [
         "expo-notifications",
         {
