@@ -22,7 +22,9 @@ import darkBackground from '@/src/assets/lottie/background_login_dark.json';
 import lightBackground from '@/src/assets/lottie/background_login_light.json';
 import { IconPicker, ThemePicker } from '@/src/components/appearance/AppearancePickers';
 import { APP_VERSION, LINKS } from '@/src/constants/config';
+import { PressableScale } from '@/src/components/ui/PressableScale';
 import { useSettings } from '@/src/context/SettingsContext';
+import { useIzly } from '@/src/hooks/useIzly';
 import { useUnica } from '@/src/hooks/useUnica';
 import { hasReminderPermission, NOTIFICATIONS_SUPPORTED, requestReminderPermission } from '@/src/services/reminders';
 import { useAppTheme } from '@/src/theme';
@@ -30,18 +32,43 @@ import { openURL } from '@/src/utils/browser';
 import { haptics } from '@/src/utils/haptics';
 import { storage } from '@/src/utils/storage';
 
-type Step = 'welcome' | 'unica' | 'edt' | 'notifications' | 'appearance';
-// pas d'étape notifications sur le web
-const STEPS: Step[] = [
-  'welcome',
-  'unica',
-  'edt',
-  ...(NOTIFICATIONS_SUPPORTED ? (['notifications'] as const) : []),
-  'appearance',
+type Service = 'unica' | 'edt' | 'izly' | 'notifications';
+type Step = 'welcome' | 'services' | Service | 'appearance';
+
+interface ServiceOption {
+  id: Service;
+  icon: string;
+  title: string;
+  text: string;
+}
+
+// pas de notifications sur le web
+const SERVICES: ServiceOption[] = [
+  {
+    id: 'unica',
+    icon: 'account-school-outline',
+    title: 'Compte UniCA',
+    text: 'Tes notes et ton EDT configuré tout seul',
+  },
+  { id: 'edt', icon: 'calendar-month', title: 'Emploi du temps', text: 'Ton prochain cours et tes widgets' },
+  { id: 'izly', icon: 'cash-multiple', title: 'Izly', text: 'Ton solde et le paiement au CROUS' },
+  ...(NOTIFICATIONS_SUPPORTED
+    ? [
+        {
+          id: 'notifications' as const,
+          icon: 'bell-ring-outline',
+          title: 'Notifications',
+          text: 'Un rappel la veille de tes DS',
+        },
+      ]
+    : []),
 ];
 
-function stepLabel(step: Step): string {
-  return `Étape ${STEPS.indexOf(step)} sur ${STEPS.length - 1}`;
+const DEFAULT_SERVICES: Service[] = ['unica', 'edt', 'notifications'];
+
+// étapes choisies, dans l'ordre de la liste
+function stepsFor(selected: Service[]): Step[] {
+  return ['welcome', 'services', ...SERVICES.map((s) => s.id).filter((id) => selected.includes(id)), 'appearance'];
 }
 
 // marge intérieure du panneau, que le sélecteur d'icônes déborde
@@ -53,10 +80,23 @@ export default function OobeScreen() {
   const insets = useSafeAreaInsets();
   const { adeid, setOobeCompleted } = useSettings();
   const [step, setStep] = useState<Step>('welcome');
+  const [selected, setSelected] = useState<Service[]>(DEFAULT_SERVICES);
+  const steps = stepsFor(selected);
 
   function goTo(next: Step) {
     haptics('light');
     setStep(next);
+  }
+
+  // étape suivante parmi les services choisis
+  function next() {
+    const following = steps[steps.indexOf(step) + 1];
+    if (following) goTo(following);
+  }
+
+  function toggle(id: Service) {
+    haptics('selection');
+    setSelected((current) => (current.includes(id) ? current.filter((s) => s !== id) : [...current, id]));
   }
 
   async function finish() {
@@ -66,6 +106,8 @@ export default function OobeScreen() {
     setOobeCompleted(true);
     router.replace('/home');
   }
+
+  const label = `Étape ${steps.indexOf(step)} sur ${steps.length - 1}`;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
@@ -92,24 +134,153 @@ export default function OobeScreen() {
           backgroundColor: theme.colors.background,
         }}
       >
-        <StepDots step={step} />
+        <StepDots steps={steps} step={step} />
         <Animated.View key={step} entering={FadeInRight.duration(300)} exiting={FadeOutLeft.duration(200)}>
           {step === 'welcome' && (
-            <Welcome onNext={() => goTo('unica')} onSettings={() => router.push('/oobe/settings')} />
+            <Welcome onNext={() => goTo('services')} onSettings={() => router.push('/oobe/settings')} />
           )}
-          {step === 'unica' && <UnicaStep onSignIn={() => router.push('/unica-login')} onNext={() => goTo('edt')} />}
+          {step === 'services' && <ServicesStep label={label} selected={selected} onToggle={toggle} onNext={next} />}
+          {step === 'unica' && <UnicaStep label={label} onSignIn={() => router.push('/unica-login')} onNext={next} />}
           {step === 'edt' && (
-            <EdtStep
-              adeid={adeid}
-              onConfigure={() => router.push('/edt-config')}
-              onNext={() => goTo(NOTIFICATIONS_SUPPORTED ? 'notifications' : 'appearance')}
-            />
+            <EdtStep label={label} adeid={adeid} onConfigure={() => router.push('/edt-config')} onNext={next} />
           )}
-          {step === 'notifications' && <NotificationsStep onNext={() => goTo('appearance')} />}
-          {step === 'appearance' && <AppearanceStep onFinish={finish} />}
+          {step === 'izly' && <IzlyStep label={label} onConnect={() => router.push('/izly')} onNext={next} />}
+          {step === 'notifications' && <NotificationsStep label={label} onNext={next} />}
+          {step === 'appearance' && <AppearanceStep label={label} onFinish={finish} />}
         </Animated.View>
       </Animated.View>
     </View>
+  );
+}
+
+// on choisit d'abord ce qu'on veut, puis une étape par service
+function ServicesStep({
+  label,
+  selected,
+  onToggle,
+  onNext,
+}: {
+  label: string;
+  selected: Service[];
+  onToggle: (id: Service) => void;
+  onNext: () => void;
+}) {
+  const theme = useAppTheme();
+  return (
+    <StepContent
+      label={label}
+      title="Tes services"
+      text="Choisis ce que tu veux configurer, on s'en occupe une étape à la fois."
+    >
+      <View style={{ gap: 8 }}>
+        {SERVICES.map((service) => {
+          const on = selected.includes(service.id);
+          return (
+            <PressableScale
+              key={service.id}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: on }}
+              accessibilityLabel={`${service.title}, ${service.text}`}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 12,
+                padding: 12,
+                borderRadius: 16,
+                backgroundColor: on ? theme.colors.primaryContainer : theme.colors.elevation.level2,
+              }}
+              onPress={() => onToggle(service.id)}
+            >
+              <Icon
+                source={service.icon}
+                size={24}
+                color={on ? theme.colors.onPrimaryContainer : theme.colors.onSurfaceVariant}
+              />
+              <View style={{ flex: 1 }}>
+                <Text variant="titleSmall" style={{ color: on ? theme.colors.onPrimaryContainer : undefined }}>
+                  {service.title}
+                </Text>
+                <Text
+                  variant="bodySmall"
+                  numberOfLines={1}
+                  style={{ color: on ? theme.colors.onPrimaryContainer : theme.colors.onSurfaceVariant }}
+                >
+                  {service.text}
+                </Text>
+              </View>
+              <Icon
+                source={on ? 'check-circle' : 'circle-outline'}
+                size={24}
+                color={on ? theme.colors.primary : theme.colors.outline}
+              />
+            </PressableScale>
+          );
+        })}
+      </View>
+      <Button mode="contained" icon="arrow-right" contentStyle={{ flexDirection: 'row-reverse' }} onPress={onNext}>
+        {selected.length > 0 ? 'Suivant' : 'Passer'}
+      </Button>
+    </StepContent>
+  );
+}
+
+// étape d'un service : déjà fait, ou bouton de connexion et « plus tard »
+function ServiceStep({
+  label,
+  title,
+  text,
+  done,
+  action,
+  icon,
+  onAction,
+  onNext,
+}: {
+  label: string;
+  title: string;
+  text: string;
+  done: string | null;
+  action: string;
+  icon: string;
+  onAction: () => void;
+  onNext: () => void;
+}) {
+  return (
+    <StepContent label={label} title={title} text={text}>
+      {done ? (
+        <>
+          <Done text={done} />
+          <Button mode="contained" icon="arrow-right" contentStyle={{ flexDirection: 'row-reverse' }} onPress={onNext}>
+            Suivant
+          </Button>
+        </>
+      ) : (
+        <>
+          <Button mode="contained" icon={icon} onPress={onAction}>
+            {action}
+          </Button>
+          <Button mode="text" onPress={onNext}>
+            Plus tard
+          </Button>
+        </>
+      )}
+    </StepContent>
+  );
+}
+
+function IzlyStep({ label, onConnect, onNext }: { label: string; onConnect: () => void; onNext: () => void }) {
+  const izly = useIzly();
+  const name = izly.session ? `${izly.session.firstName} ${izly.session.lastName}`.trim() : '';
+  return (
+    <ServiceStep
+      label={label}
+      title="Izly"
+      text="Ton solde et le QR code de paiement du CROUS, directement sur l'accueil."
+      done={izly.session ? (name ? `Connecté · ${name}` : 'Compte connecté') : null}
+      action="Connecter Izly"
+      icon="cash-multiple"
+      onAction={onConnect}
+      onNext={onNext}
+    />
   );
 }
 
@@ -118,7 +289,7 @@ function Welcome({ onNext, onSettings }: { onNext: () => void; onSettings: () =>
   return (
     <StepContent
       title="UniceNotes"
-      text="Délaisse les vieux intranets : ton emploi du temps, les salles libres et ton ENT, réunis dans une seule app."
+      text="Délaisse les vieux intranets : ton emploi du temps, tes notes et Izly, réunis dans une seule app."
     >
       <Button mode="contained" icon="arrow-right" contentStyle={{ flexDirection: 'row-reverse' }} onPress={onNext}>
         Commencer
@@ -146,14 +317,14 @@ function Welcome({ onNext, onSettings }: { onNext: () => void; onSettings: () =>
 }
 
 // le compte unica configure aussi l'edt individuel : mis en avant avant l'étape edt
-function UnicaStep({ onSignIn, onNext }: { onSignIn: () => void; onNext: () => void }) {
+function UnicaStep({ label, onSignIn, onNext }: { label: string; onSignIn: () => void; onNext: () => void }) {
   const unica = useUnica();
   const name = unica.profile?.name ?? unica.name;
   const connected = unica.profile !== null || unica.pronote;
 
   return (
     <StepContent
-      label={stepLabel('unica')}
+      label={label}
       title="Ton compte UniCA"
       text="Connecte-toi avec tes identifiants de l'université : ton emploi du temps se configure tout seul et tes notes s'affichent dans l'app."
     >
@@ -201,17 +372,19 @@ function Done({ text }: { text: string }) {
 }
 
 function EdtStep({
+  label,
   adeid,
   onConfigure,
   onNext,
 }: {
+  label: string;
   adeid: string | null;
   onConfigure: () => void;
   onNext: () => void;
 }) {
   return (
     <StepContent
-      label={stepLabel('edt')}
+      label={label}
       title="Ton emploi du temps"
       text="Configure ton emploi du temps ADE pour retrouver ton prochain cours à l'accueil et sur tes widgets."
     >
@@ -236,7 +409,7 @@ function EdtStep({
   );
 }
 
-function NotificationsStep({ onNext }: { onNext: () => void }) {
+function NotificationsStep({ label, onNext }: { label: string; onNext: () => void }) {
   const { setNotifications } = useSettings();
   const [granted, setGranted] = useState(false);
 
@@ -253,7 +426,7 @@ function NotificationsStep({ onNext }: { onNext: () => void }) {
 
   return (
     <StepContent
-      label={stepLabel('notifications')}
+      label={label}
       title="Reste informé"
       text="Reçois un rappel la veille de tes DS et évaluations pour ne jamais être pris de court."
     >
@@ -278,10 +451,10 @@ function NotificationsStep({ onNext }: { onNext: () => void }) {
   );
 }
 
-function AppearanceStep({ onFinish }: { onFinish: () => void }) {
+function AppearanceStep({ label, onFinish }: { label: string; onFinish: () => void }) {
   const theme = useAppTheme();
   return (
-    <StepContent label={stepLabel('appearance')} title="À ton style">
+    <StepContent label={label} title="À ton style">
       <ThemePicker />
       <IconPicker compact bleed={PANEL_PADDING} />
       <Text variant="bodySmall" style={{ textAlign: 'center', color: theme.colors.onSurfaceVariant }}>
@@ -326,12 +499,12 @@ function StepContent({
   );
 }
 
-function StepDots({ step }: { step: Step }) {
+function StepDots({ steps, step }: { steps: Step[]; step: Step }) {
   const theme = useAppTheme();
-  const index = STEPS.indexOf(step);
+  const index = steps.indexOf(step);
   return (
     <View style={{ flexDirection: 'row', gap: 6, marginBottom: 16 }}>
-      {STEPS.map((item, i) => (
+      {steps.map((item, i) => (
         <View
           key={item}
           style={{
