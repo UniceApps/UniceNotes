@@ -29,7 +29,7 @@ export const LINKS = {
 export const RELEASE_NOTES = {
   title: "Tu as mis à jour l'application ! 🎉",
   items: [
-    { icon: 'account-school-outline', text: 'Connecte ton compte UniCA : ton emploi du temps se configure tout seul' },
+    { icon: 'account-school-outline', text: 'Connecte tes comptes nativement sur UniceNotes !' },
     { icon: 'school-outline', text: 'Nouvel onglet Notes : tes notes et moyennes PronoteCampus (Polytech)' },
     { icon: 'wallet-outline', text: "Izly dans l'app : ton solde, tes transactions et le QR code de paiement" },
     { icon: 'door-open', text: "Les salles libres passent dans l'onglet ENT, avec un bâtiment épinglé en tête" },

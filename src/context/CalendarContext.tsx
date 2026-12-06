@@ -62,12 +62,17 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     lastSyncAt.current = Date.now();
 
     async function sync(code: string) {
-      // premier affichage : le cache, le temps qu'ADE réponde
+      // premier affichage : le cache, le temps qu'ADE réponde ; récent, il suffit (relance de l'app)
       if (loadedCode.current !== code) {
         const cached = await readCalendarCache(code);
         if (cancelled) return;
         if (cached) setData({ code, events: cached.events, offline: false, syncedAt: cached.savedAt });
         loadedCode.current = code;
+        if (cached && fetchKey === 0 && Date.now() - cached.savedAt < STALE_AFTER_MS) {
+          lastSyncAt.current = cached.savedAt;
+          setDoneKey(`${code}:${fetchKey}`);
+          return;
+        }
       }
 
       const events = await fetchCalendar(code);

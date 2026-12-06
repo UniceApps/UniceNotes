@@ -50,6 +50,14 @@ export default function EdtConfigScreen() {
     <Screen modal title="Emploi du temps" subtitle="Choisis l'EDT affiché dans l'app">
       {adeid && <CurrentEdt adeid={adeid} />}
 
+      {!locked && (
+        <Banner
+          icon="account-arrow-right-outline"
+          text="Connecte-toi à ton compte UniCA pour récupérer plus facilement tes informations."
+          action={{ label: 'Connexion', onPress: openAccount }}
+        />
+      )}
+
       {locked && (
         <Banner
           icon="lock-outline"

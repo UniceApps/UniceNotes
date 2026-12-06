@@ -124,10 +124,14 @@ async function renew(): Promise<void> {
   refreshed = true;
 }
 
-async function fetchAccount(): Promise<void> {
+// opérations (3 requêtes) seulement pour l'écran izly : l'accueil n'affiche que le solde
+async function fetchAccount(withOperations: boolean): Promise<void> {
   const session = state.session;
   if (!session) return;
-  const [balance, operations] = await Promise.all([izlyBalance(session), izlyOperations(session)]);
+  const [balance, operations] = await Promise.all([
+    izlyBalance(session),
+    withOperations ? izlyOperations(session) : Promise.resolve(state.operations),
+  ]);
   if (state.session?.identifier !== session.identifier) return;
   commit({ balance, operations, syncedAt: Date.now(), error: null, expired: false });
 }
@@ -136,7 +140,7 @@ const message = (error: unknown) =>
   error instanceof IzlyError ? error.message : 'Izly ne répond pas, vérifie ta connexion.';
 
 // solde et opérations ; la session est renouvelée au premier appel puis si izly la refuse
-export async function syncIzly(): Promise<void> {
+export async function syncIzly(withOperations = false): Promise<void> {
   await load();
   if (!state.session || state.syncing) return;
   emit({ syncing: true });
@@ -144,11 +148,11 @@ export async function syncIzly(): Promise<void> {
     const renewed = !refreshed;
     if (renewed) await renew();
     try {
-      await fetchAccount();
+      await fetchAccount(withOperations);
     } catch (error) {
       if (renewed || !(error instanceof IzlyError && error.expired)) throw error;
       await renew();
-      await fetchAccount();
+      await fetchAccount(withOperations);
     }
   } catch (error) {
     emit({ error: message(error), expired: error instanceof IzlyError && error.expired });
@@ -157,9 +161,10 @@ export async function syncIzly(): Promise<void> {
   }
 }
 
-export function syncIzlyIfStale(): void {
-  if (state.syncing || (state.syncedAt && Date.now() - state.syncedAt < STALE_MS)) return;
-  syncIzly();
+export function syncIzlyIfStale(withOperations = false): void {
+  const fresh = state.syncedAt !== null && Date.now() - state.syncedAt < STALE_MS;
+  if (state.syncing || (fresh && !(withOperations && state.operations === null))) return;
+  syncIzly(withOperations);
 }
 
 // première étape de la connexion : izly envoie un lien d'activation
@@ -171,7 +176,7 @@ export async function activateIzly(link: string, login: string, password: string
   const { session, balance } = await izlyActivate(link, login, password);
   refreshed = true;
   commit({ session, balance, operations: null, syncedAt: null, error: null, expired: false });
-  syncIzly();
+  syncIzly(true);
 }
 
 // qr code de paiement, null sans compte connecté

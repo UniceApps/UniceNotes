@@ -195,7 +195,10 @@ export async function loadGrades(periodId?: string): Promise<void> {
   try {
     const reused = session !== null;
     try {
-      emit({ grades: await fetchGrades(session ?? (await connect()), periodId) });
+      // session déjà ouverte : les périodes connues évitent de les redemander
+      emit({
+        grades: await fetchGrades(session ?? (await connect()), periodId, reused ? state.grades?.periods : undefined),
+      });
     } catch (error) {
       if (!reused || (error instanceof PronoteError && error.kind === 'credentials')) throw error;
       session = null;

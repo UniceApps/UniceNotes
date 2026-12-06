@@ -6,6 +6,8 @@ import { storage } from '@/src/utils/storage';
 export const ADE_URL = 'https://edtweb.univ-cotedazur.fr';
 
 const PROJECTS_TIMEOUT_MS = 5000;
+// les projets ne changent qu'une fois par an : gardés une semaine, sans 3 requêtes à chaque lancement
+const PROJECTS_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface ProjectSelection {
   projects: AdeProject[];
@@ -59,10 +61,23 @@ async function fetchProjects(signal: AbortSignal): Promise<AdeProject[] | null> 
 
 let projectsRequest: Promise<AdeProject[] | null> | null = null;
 
-// gardés le temps de la session de l'app, redemandés après un échec
+async function readSavedProjects(): Promise<AdeProject[] | null> {
+  try {
+    const saved = JSON.parse((await storage.get('adeProjects')) ?? 'null');
+    const fresh = typeof saved?.savedAt === 'number' && Date.now() - saved.savedAt < PROJECTS_MAX_AGE_MS;
+    return fresh && Array.isArray(saved.projects) && saved.projects.length > 0 ? saved.projects : null;
+  } catch {
+    return null;
+  }
+}
+
+// enregistrés une semaine, gardés le temps de la session de l'app, redemandés après un échec
 function getProjects(): Promise<AdeProject[] | null> {
-  projectsRequest ??= withTimeout(PROJECTS_TIMEOUT_MS, fetchProjects).then((projects) => {
-    if (!projects) projectsRequest = null;
+  projectsRequest ??= readSavedProjects().then(async (saved) => {
+    if (saved) return saved;
+    const projects = await withTimeout(PROJECTS_TIMEOUT_MS, fetchProjects);
+    if (projects) storage.set('adeProjects', JSON.stringify({ savedAt: Date.now(), projects })).catch(() => {});
+    else projectsRequest = null;
     return projects;
   });
   return projectsRequest;

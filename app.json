@@ -16,6 +16,7 @@
       "bundleIdentifier": "fr.hugofnm.unicenotes",
       "appStoreUrl": "https://apps.apple.com/fr/app/unicenotes/id1668992337",
       "supportsTablet": true,
+      "associatedDomains": ["applinks:notes.metrixmedia.fr", "activitycontinuation:notes.metrixmedia.fr"],
       "icon": {
         "light": "./src/assets/ios/default.png",
         "dark": "./src/assets/ios/dark.png",
@@ -34,6 +35,16 @@
     },
     "android": {
       "package": "fr.hugofnm.unicenotes",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            { "scheme": "https", "host": "notes.metrixmedia.fr", "pathPrefix": "/edt" }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ],
       "adaptiveIcon": {
         "foregroundImage": "./src/assets/android/foreground.png",
         "monochromeImage": "./src/assets/android/monochrome.png",

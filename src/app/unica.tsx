@@ -95,7 +95,6 @@ export default function UnicaScreen() {
       )}
       {connected && <Services pronote={unica.pronote} unavailable={unica.pronoteUnavailable} />}
       {connected && unica.profile && <EdtChoice profile={unica.profile} />}
-      <TabChoice />
       <IzlySection />
       {IS_BETA && <Journal />}
       {/* actions du compte en dernier, la déconnexion tout en bas */}
@@ -109,6 +108,8 @@ export default function UnicaScreen() {
           </Button>
         </View>
       )}
+      {/* réglage secondaire, tout en bas */}
+      <TabChoice />
     </Screen>
   );
 }

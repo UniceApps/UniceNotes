@@ -13,7 +13,15 @@ import { ListGroup, ListItem } from '@/src/components/ui/ListGroup';
 import { Screen } from '@/src/components/ui/Screen';
 import { SectionTitle } from '@/src/components/ui/SectionTitle';
 import { getEntApp } from '@/src/constants/ent';
-import { activateIzly, logoutIzly, requestIzlyLink, syncIzly, useIzly, type IzlyState } from '@/src/hooks/useIzly';
+import {
+  activateIzly,
+  logoutIzly,
+  requestIzlyLink,
+  syncIzly,
+  syncIzlyIfStale,
+  useIzly,
+  type IzlyState,
+} from '@/src/hooks/useIzly';
 import { useNow } from '@/src/hooks/useNow';
 import { IzlyError, type IzlyOperation, type IzlyOperationKind } from '@/src/services/izly';
 import { useAppTheme, type Tone } from '@/src/theme';
@@ -50,12 +58,12 @@ export default function IzlyScreen() {
 
   // à l'ouverture, puis en tirant vers le bas
   useEffect(() => {
-    if (hasSession) syncIzly();
+    if (hasSession) syncIzlyIfStale(true);
   }, [hasSession]);
 
   function refresh() {
     haptics('medium');
-    syncIzly();
+    syncIzly(true);
   }
 
   function logout() {

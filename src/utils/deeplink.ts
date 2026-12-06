@@ -58,8 +58,17 @@ const COURSE_LINK_PATTERN = new RegExp(`^unicenotes://edt/course/([0-9A-Za-z]{${
 const LINK_PATTERN = /^unicenotes:\/\/(notes|ent|edt|app)(?:\/([^/?#]+))?\/?$/i;
 const RESERVED_HOST_PATTERN = /^unicenotes:\/\/(notes|ent|edt|app)(?:[/?#]|$)/i;
 
-export function parseDeepLink(url: unknown): DeepLink | null {
-  if (typeof url !== 'string') return null;
+// liens du site (https://notes.metrixmedia.fr/edt/…) : mêmes chemins que unicenotes://edt/…
+const WEB_LINK_PATTERN = /^https:\/\/notes\.metrixmedia\.fr\/(edt(?:[/?#]|$).*)$/i;
+
+function toAppUrl(url: string): string {
+  const web = WEB_LINK_PATTERN.exec(url);
+  return web ? `unicenotes://${web[1]}` : url;
+}
+
+export function parseDeepLink(input: unknown): DeepLink | null {
+  if (typeof input !== 'string') return null;
+  const url = toAppUrl(input);
   const course = COURSE_LINK_PATTERN.exec(url);
   if (course) return { kind: 'course', hash: course[1] };
   const match = LINK_PATTERN.exec(url);
@@ -81,7 +90,7 @@ export function parseDeepLink(url: unknown): DeepLink | null {
 
 // l'URL vise l'un de nos liens, valide ou non : le routeur ne doit jamais la traiter lui-même
 export function isDeepLinkUrl(url: unknown): boolean {
-  return typeof url === 'string' && RESERVED_HOST_PATTERN.test(url);
+  return typeof url === 'string' && RESERVED_HOST_PATTERN.test(toAppUrl(url));
 }
 
 let pending: DeepLink | null = null;

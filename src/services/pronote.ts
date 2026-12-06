@@ -725,10 +725,16 @@ function parsePeriods(data: any): PronotePeriod[] {
   return periods;
 }
 
-export async function fetchGrades(session: Session, periodId?: string): Promise<PronoteGrades> {
+// known : périodes déjà lues dans cette session, pour changer de période en une seule requête
+export async function fetchGrades(
+  session: Session,
+  periodId?: string,
+  known?: PronotePeriod[],
+): Promise<PronoteGrades> {
   const signature = { Onglet: GRADES_TAB, ...(session.user ? { listeRecherche: [session.user] } : {}) };
-  const periodData = await session.call('PeriodeNotation', {}, signature);
-  const periods = parsePeriods(periodData);
+  const reuse = !!known?.length && known.some((item) => item.id === periodId);
+  const periodData = reuse ? null : await session.call('PeriodeNotation', {}, signature);
+  const periods = reuse && known ? known : parsePeriods(periodData);
   const period =
     periods.find((item) => item.id === periodId) ??
     periods.find((item) => item.current) ??
