@@ -6,6 +6,10 @@ import { version } from '../../package.json';
 export const IS_BETA = false;
 
 export const APP_VERSION = version;
+
+// à augmenter pour refaire passer tout le monde par la configuration initiale après une grosse mise à jour
+// 1 : première configuration, 2 : choix des services (izly)
+export const OOBE_VERSION = 2;
 export const BUILD_COMMIT = Constants.expoConfig?.extra?.github_hash as string | undefined;
 
 export const API_URL = 'https://uniceapi.metrixmedia.fr/';
@@ -29,6 +33,6 @@ export const RELEASE_NOTES = {
     { icon: 'school-outline', text: 'Nouvel onglet Notes : tes notes et moyennes PronoteCampus (Polytech)' },
     { icon: 'wallet-outline', text: "Izly dans l'app : ton solde, tes transactions et le QR code de paiement" },
     { icon: 'door-open', text: "Les salles libres passent dans l'onglet ENT, avec un bâtiment épinglé en tête" },
-    { icon: 'bug-outline', text: "Corrections de bugs :p" },
+    { icon: 'bug-outline', text: 'Corrections de bugs :p' },
   ],
 };

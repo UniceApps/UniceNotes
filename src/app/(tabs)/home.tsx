@@ -30,7 +30,7 @@ import { formatHolidayReminder } from '@/src/utils/holidays';
 export default function HomeScreen() {
   const router = useRouter();
   const theme = useAppTheme();
-  const { adeid, holidays, izlyHome } = useSettings();
+  const { holidays, izlyHome } = useSettings();
   const agenda = useAgenda();
   const payRef = useRef<IzlyPayHandle>(null);
   const unica = useUnica();
@@ -77,6 +77,11 @@ export default function HomeScreen() {
   function openSettings() {
     haptics('light');
     router.navigate('/settings');
+  }
+
+  function openAccounts() {
+    haptics('light');
+    router.push('/unica');
   }
 
   function openIzly() {
@@ -139,14 +144,14 @@ export default function HomeScreen() {
 
   const showOffline = agenda.configured && agenda.offline && agenda.classes.length > 0;
   const holiday = holidays ? formatHolidayReminder(agenda.now) : null;
-  const footer = agenda.configured
-    ? `Connecté à ${adeid}${agenda.syncedAt ? ` · synchronisé ${formatSyncTime(agenda.syncedAt, agenda.now)}` : ''}`
-    : 'Emploi du temps non configuré';
+  // seulement l'heure de synchro : les comptes sont dans les paramètres
+  const footer =
+    agenda.configured && agenda.syncedAt ? `Synchronisé ${formatSyncTime(agenda.syncedAt, agenda.now)}` : null;
 
   return (
     <Screen
       tab
-      header={<HomeHeader now={agenda.now} onEditEdt={editEdt} onSettings={openSettings} />}
+      header={<HomeHeader now={agenda.now} onAccounts={openAccounts} onSettings={openSettings} />}
       refreshControl={
         agenda.configured ? (
           <RefreshControl
@@ -194,9 +199,11 @@ export default function HomeScreen() {
 
       {agenda.configured && <NextClassCard agenda={agenda} onOpen={openTimetable} onSetup={editEdt} onRetry={retry} />}
 
-      <Text variant="bodySmall" style={{ textAlign: 'center', color: theme.colors.onSurfaceVariant }}>
-        {footer}
-      </Text>
+      {footer && (
+        <Text variant="bodySmall" style={{ textAlign: 'center', color: theme.colors.onSurfaceVariant }}>
+          {footer}
+        </Text>
+      )}
     </Screen>
   );
 }

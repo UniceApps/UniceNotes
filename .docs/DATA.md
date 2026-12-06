@@ -32,9 +32,11 @@ Unencrypted key-value storage for non-sensitive preferences.
 - `liveActivities`: `"false"` when the iOS Live Activity is disabled
 - `liveActivityEnded`: last class of the day whose Live Activity was ended ahead of time (iOS removes it 5 min after the class), so it is not started again
 - `notifications`: `"false"` when the exam (DS) reminders are disabled
-- `oobeCompleted`: `"true"` once the first-launch setup is done
+- `oobeCompleted`: version of the first-launch setup last completed (`OOBE_VERSION` in `src/constants/config.ts`; legacy `"true"` counts as 1); the setup runs again while it is lower
+- `roomsTab`: `true` when the free rooms tab replaces the Notes tab
 - `releaseNotesVersion`: last app version whose release notes were shown
 - `adeProjectOverride`: ADE project (school year) picked manually, absent in automatic mode
+- `adeProjects`: ADE project list with its download date, reused for a week
 - `favoriteRooms`: ids of the pinned rooms (3 max)
 - `pinnedBuilding`: key of the free rooms tree level (campus, building, floor…) pinned at the top and opened by default (1 max)
 - `pinnedApps`: ids of the ENT services pinned to the home screen's quick access (3 max)
@@ -49,6 +51,7 @@ Unencrypted key-value storage for non-sensitive preferences.
 ## File system
 
 - `calendar.json` (document directory): last downloaded timetable with its ADE code and download date, shown while offline
+- `rooms.json` (document directory): ADE room tree of the current project, reused for a week
 
 ## Native stores
 

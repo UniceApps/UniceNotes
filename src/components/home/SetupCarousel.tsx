@@ -18,7 +18,7 @@ import { storage } from '@/src/utils/storage';
 export type SetupId = 'edt' | 'pronote';
 
 const GAP = 12;
-const AUTO_MS = 6000;
+const AUTO_MS = 5000;
 
 // invitations fermées (edt, pronotecampus) ; izly garde la sienne
 export function useDismissedSetups(): { dismissed: SetupId[] | null; dismiss: (id: SetupId) => void } {

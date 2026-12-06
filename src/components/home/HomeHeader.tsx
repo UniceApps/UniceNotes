@@ -20,12 +20,12 @@ function getGreeting(date: Date): string {
 
 interface HomeHeaderProps {
   now: Date;
-  onEditEdt: () => void;
+  onAccounts: () => void;
   onSettings: () => void;
 }
 
 // salutation et date sur deux lignes, les boutons à droite
-export function HomeHeader({ now, onEditEdt, onSettings }: HomeHeaderProps) {
+export function HomeHeader({ now, onAccounts, onSettings }: HomeHeaderProps) {
   const theme = useAppTheme();
 
   return (
@@ -38,7 +38,7 @@ export function HomeHeader({ now, onEditEdt, onSettings }: HomeHeaderProps) {
           {formatLongDate(now)}
         </Text>
       </View>
-      <HeaderButton icon="calendar-edit" label="Configurer l'emploi du temps" onPress={onEditEdt} />
+      <HeaderButton icon="account-circle-outline" label="Mes comptes" onPress={onAccounts} />
       <HeaderButton icon="cog-outline" label="Paramètres" onPress={onSettings} />
     </View>
   );

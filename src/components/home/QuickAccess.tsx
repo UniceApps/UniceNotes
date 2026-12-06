@@ -82,14 +82,15 @@ interface QuickAccessProps {
 // moyenne, solde izly, apps épinglées puis le reste de l'ENT
 export function QuickAccess({ lunch, onOpenGrades, onPay, onOpenEnt }: QuickAccessProps) {
   const theme = useAppTheme();
-  const { izlyHome } = useSettings();
+  const { izlyHome, roomsTab } = useSettings();
   const unica = useUnica();
   const izly = useIzly();
   const pinnedIds = usePinnedApps();
   const pronoteApp = getEntApp('pronote');
   const izlyApp = getEntApp('izly');
 
-  const withAverage = unica.pronote && !!pronoteApp;
+  // l'onglet notes masqué : pas de moyenne à ouvrir
+  const withAverage = unica.pronote && !!pronoteApp && !roomsTab;
   // sans compte, l'invitation est dans le carrousel de l'accueil
   const withIzly = izlyHome && !!izlyApp && !!izly.session;
   // pronotecampus et izly ont déjà leur raccourci avec leur chiffre

@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 
 import { getEntApp, type EntApp } from '@/src/constants/ent';
+import { isGradesTabHidden } from '@/src/context/SettingsContext';
 
 import { haptics } from './haptics';
 import { withTimeout } from './network';
@@ -51,7 +52,8 @@ export async function openNativeApp(id: string): Promise<boolean> {
 export async function openEntApp(id: string, from?: 'home'): Promise<void> {
   haptics('light');
   const screen = getEntApp(id)?.screen;
-  if (screen) {
+  // onglet notes remplacé par les salles libres : app native ou navigateur
+  if (screen && !(screen === '/grades' && isGradesTabHidden())) {
     router.push(screen);
     return;
   }

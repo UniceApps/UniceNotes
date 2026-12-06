@@ -21,55 +21,62 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import darkBackground from '@/src/assets/lottie/background_login_dark.json';
 import lightBackground from '@/src/assets/lottie/background_login_light.json';
 import { IconPicker, ThemePicker } from '@/src/components/appearance/AppearancePickers';
-import { APP_VERSION, LINKS } from '@/src/constants/config';
+import { EntAppIcon } from '@/src/components/ent/EntAppIcon';
+import { IconBadge } from '@/src/components/ui/IconBadge';
 import { PressableScale } from '@/src/components/ui/PressableScale';
+import { APP_VERSION, LINKS } from '@/src/constants/config';
+import { getEntApp } from '@/src/constants/ent';
 import { useSettings } from '@/src/context/SettingsContext';
 import { useIzly } from '@/src/hooks/useIzly';
 import { useUnica } from '@/src/hooks/useUnica';
 import { hasReminderPermission, NOTIFICATIONS_SUPPORTED, requestReminderPermission } from '@/src/services/reminders';
-import { useAppTheme } from '@/src/theme';
+import { useAppTheme, type Tone } from '@/src/theme';
 import { openURL } from '@/src/utils/browser';
 import { haptics } from '@/src/utils/haptics';
 import { storage } from '@/src/utils/storage';
 
-type Service = 'unica' | 'edt' | 'izly' | 'notifications';
-type Step = 'welcome' | 'services' | Service | 'appearance';
+type Service = 'unica' | 'edt' | 'izly';
+type Step = 'welcome' | 'services' | Service | 'notifications' | 'appearance';
 
 interface ServiceOption {
   id: Service;
-  icon: string;
   title: string;
   text: string;
 }
 
-// pas de notifications sur le web
 const SERVICES: ServiceOption[] = [
-  {
-    id: 'unica',
-    icon: 'account-school-outline',
-    title: 'Compte UniCA',
-    text: 'Tes notes et ton EDT configuré tout seul',
-  },
-  { id: 'edt', icon: 'calendar-month', title: 'Emploi du temps', text: 'Ton prochain cours et tes widgets' },
-  { id: 'izly', icon: 'cash-multiple', title: 'Izly', text: 'Ton solde et le paiement au CROUS' },
-  ...(NOTIFICATIONS_SUPPORTED
-    ? [
-        {
-          id: 'notifications' as const,
-          icon: 'bell-ring-outline',
-          title: 'Notifications',
-          text: 'Un rappel la veille de tes DS',
-        },
-      ]
-    : []),
+  { id: 'unica', title: 'UniCA', text: 'Notes' },
+  { id: 'edt', title: 'EDT', text: 'Cours et widgets' },
+  { id: 'izly', title: 'Izly', text: 'Paiement CROUS' },
 ];
 
-const DEFAULT_SERVICES: Service[] = ['unica', 'edt', 'notifications'];
+const DEFAULT_SERVICES: Service[] = ['unica', 'edt'];
 
-// étapes choisies, dans l'ordre de la liste
-function stepsFor(selected: Service[]): Step[] {
-  return ['welcome', 'services', ...SERVICES.map((s) => s.id).filter((id) => selected.includes(id)), 'appearance'];
+// étapes choisies dans l'ordre de la liste ; les rappels de DS une fois l'edt configuré
+function stepsFor(selected: Service[], withEdt: boolean): Step[] {
+  return [
+    'welcome',
+    'services',
+    ...SERVICES.map((s) => s.id).filter((id) => selected.includes(id)),
+    ...(NOTIFICATIONS_SUPPORTED && withEdt ? (['notifications'] as const) : []),
+    'appearance',
+  ];
 }
+
+// logo du service, repris en haut à droite de son étape
+function StepBadge({ step, size = 44 }: { step: Step; size?: number }) {
+  const app = getEntApp(BADGE_APPS[step] ?? null);
+  if (app) return <EntAppIcon app={app} size={size} />;
+  const icon = BADGE_ICONS[step];
+  return icon ? <IconBadge icon={icon.icon} tone={icon.tone} size={size} /> : null;
+}
+
+const BADGE_APPS: Partial<Record<Step, string>> = { unica: 'pronote', izly: 'izly' };
+const BADGE_ICONS: Partial<Record<Step, { icon: string; tone: Tone }>> = {
+  edt: { icon: 'calendar-month', tone: 'primary' },
+  notifications: { icon: 'bell-ring-outline', tone: 'secondary' },
+  appearance: { icon: 'palette-outline', tone: 'tertiary' },
+};
 
 // marge intérieure du panneau, que le sélecteur d'icônes déborde
 const PANEL_PADDING = 24;
@@ -81,7 +88,7 @@ export default function OobeScreen() {
   const { adeid, setOobeCompleted } = useSettings();
   const [step, setStep] = useState<Step>('welcome');
   const [selected, setSelected] = useState<Service[]>(DEFAULT_SERVICES);
-  const steps = stepsFor(selected);
+  const steps = stepsFor(selected, adeid !== null);
 
   function goTo(next: Step) {
     haptics('light');
@@ -153,7 +160,7 @@ export default function OobeScreen() {
   );
 }
 
-// on choisit d'abord ce qu'on veut, puis une étape par service
+// grille de logos à cocher, puis une étape par service
 function ServicesStep({
   label,
   selected,
@@ -166,13 +173,10 @@ function ServicesStep({
   onNext: () => void;
 }) {
   const theme = useAppTheme();
+  const c = theme.colors;
   return (
-    <StepContent
-      label={label}
-      title="Tes services"
-      text="Choisis ce que tu veux configurer, on s'en occupe une étape à la fois."
-    >
-      <View style={{ gap: 8 }}>
+    <StepContent label={label} title="Tes services" text="Touche ceux que tu utilises.">
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {SERVICES.map((service) => {
           const on = selected.includes(service.id);
           return (
@@ -182,37 +186,33 @@ function ServicesStep({
               accessibilityState={{ checked: on }}
               accessibilityLabel={`${service.title}, ${service.text}`}
               style={{
-                flexDirection: 'row',
+                flexGrow: 1,
+                width: '40%',
                 alignItems: 'center',
-                gap: 12,
-                padding: 12,
-                borderRadius: 16,
-                backgroundColor: on ? theme.colors.primaryContainer : theme.colors.elevation.level2,
+                gap: 8,
+                paddingVertical: 16,
+                paddingHorizontal: 8,
+                borderRadius: 24,
+                borderWidth: 2,
+                borderColor: on ? c.primary : 'transparent',
+                backgroundColor: on ? c.primaryContainer : c.elevation.level2,
               }}
               onPress={() => onToggle(service.id)}
             >
-              <Icon
-                source={service.icon}
-                size={24}
-                color={on ? theme.colors.onPrimaryContainer : theme.colors.onSurfaceVariant}
-              />
-              <View style={{ flex: 1 }}>
-                <Text variant="titleSmall" style={{ color: on ? theme.colors.onPrimaryContainer : undefined }}>
+              <View style={{ opacity: on ? 1 : 0.55 }}>
+                <StepBadge step={service.id} size={48} />
+              </View>
+              <View style={{ alignItems: 'center' }}>
+                <Text variant="titleSmall" style={{ color: on ? c.onPrimaryContainer : c.onSurface }}>
                   {service.title}
                 </Text>
-                <Text
-                  variant="bodySmall"
-                  numberOfLines={1}
-                  style={{ color: on ? theme.colors.onPrimaryContainer : theme.colors.onSurfaceVariant }}
-                >
+                <Text variant="bodySmall" style={{ color: on ? c.onPrimaryContainer : c.onSurfaceVariant }}>
                   {service.text}
                 </Text>
               </View>
-              <Icon
-                source={on ? 'check-circle' : 'circle-outline'}
-                size={24}
-                color={on ? theme.colors.primary : theme.colors.outline}
-              />
+              <View style={{ position: 'absolute', top: 10, right: 10 }}>
+                <Icon source={on ? 'check-circle' : 'circle-outline'} size={20} color={on ? c.primary : c.outline} />
+              </View>
             </PressableScale>
           );
         })}
@@ -227,6 +227,7 @@ function ServicesStep({
 // étape d'un service : déjà fait, ou bouton de connexion et « plus tard »
 function ServiceStep({
   label,
+  badge,
   title,
   text,
   done,
@@ -236,6 +237,7 @@ function ServiceStep({
   onNext,
 }: {
   label: string;
+  badge: Step;
   title: string;
   text: string;
   done: string | null;
@@ -245,7 +247,7 @@ function ServiceStep({
   onNext: () => void;
 }) {
   return (
-    <StepContent label={label} title={title} text={text}>
+    <StepContent label={label} badge={badge} title={title} text={text}>
       {done ? (
         <>
           <Done text={done} />
@@ -273,6 +275,7 @@ function IzlyStep({ label, onConnect, onNext }: { label: string; onConnect: () =
   return (
     <ServiceStep
       label={label}
+      badge="izly"
       title="Izly"
       text="Ton solde et le QR code de paiement du CROUS, directement sur l'accueil."
       done={izly.session ? (name ? `Connecté · ${name}` : 'Compte connecté') : null}
@@ -325,6 +328,7 @@ function UnicaStep({ label, onSignIn, onNext }: { label: string; onSignIn: () =>
   return (
     <StepContent
       label={label}
+      badge="unica"
       title="Ton compte UniCA"
       text="Connecte-toi avec tes identifiants de l'université : ton emploi du temps se configure tout seul et tes notes s'affichent dans l'app."
     >
@@ -385,6 +389,7 @@ function EdtStep({
   return (
     <StepContent
       label={label}
+      badge="edt"
       title="Ton emploi du temps"
       text="Configure ton emploi du temps ADE pour retrouver ton prochain cours à l'accueil et sur tes widgets."
     >
@@ -427,6 +432,7 @@ function NotificationsStep({ label, onNext }: { label: string; onNext: () => voi
   return (
     <StepContent
       label={label}
+      badge="notifications"
       title="Reste informé"
       text="Reçois un rappel la veille de tes DS et évaluations pour ne jamais être pris de court."
     >
@@ -454,7 +460,7 @@ function NotificationsStep({ label, onNext }: { label: string; onNext: () => voi
 function AppearanceStep({ label, onFinish }: { label: string; onFinish: () => void }) {
   const theme = useAppTheme();
   return (
-    <StepContent label={label} title="À ton style">
+    <StepContent label={label} badge="appearance" title="À ton style">
       <ThemePicker />
       <IconPicker compact bleed={PANEL_PADDING} />
       <Text variant="bodySmall" style={{ textAlign: 'center', color: theme.colors.onSurfaceVariant }}>
@@ -471,23 +477,31 @@ function StepContent({
   label,
   title,
   text,
+  badge,
   children,
 }: {
   label?: string;
   title: string;
   text?: string;
+  // étape d'un service : son logo en haut à droite
+  badge?: Step;
   children: ReactNode;
 }) {
   const theme = useAppTheme();
   return (
     <View style={{ gap: 12 }}>
       <View>
-        {label && (
-          <Text variant="labelLarge" style={{ color: theme.colors.primary }}>
-            {label}
-          </Text>
-        )}
-        <Text variant="headlineLarge">{title}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            {label && (
+              <Text variant="labelLarge" style={{ color: theme.colors.primary }}>
+                {label}
+              </Text>
+            )}
+            <Text variant="headlineLarge">{title}</Text>
+          </View>
+          {badge && <StepBadge step={badge} />}
+        </View>
         {text && (
           <Text variant="titleMedium" style={{ marginTop: 4, color: theme.colors.onSurfaceVariant }}>
             {text}

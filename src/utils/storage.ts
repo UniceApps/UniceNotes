@@ -15,6 +15,7 @@ export type StorageKey =
   | 'oobeCompleted'
   | 'releaseNotesVersion'
   | 'adeProjectOverride'
+  | 'adeProjects'
   | 'favoriteRooms'
   | 'pinnedBuilding'
   | 'pinnedApps'
@@ -24,6 +25,7 @@ export type StorageKey =
   | 'setupInvitesDismissed'
   | 'pronoteUnavailable'
   | 'izlyHome'
+  | 'roomsTab'
   // mode bêta uniquement
   | 'pronoteJournal';
 

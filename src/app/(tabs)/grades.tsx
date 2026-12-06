@@ -13,6 +13,7 @@ import { ListGroup, ListItem } from '@/src/components/ui/ListGroup';
 import { Screen } from '@/src/components/ui/Screen';
 import { HeaderButton } from '@/src/components/ui/ScreenHeader';
 import { Bone, Skeleton } from '@/src/components/ui/Skeleton';
+import { useSettings } from '@/src/context/SettingsContext';
 import { loadGrades, useUnica } from '@/src/hooks/useUnica';
 import { useAppTheme } from '@/src/theme';
 import { openNativeApp } from '@/src/utils/browser';
@@ -23,6 +24,7 @@ export default function GradesScreen() {
   const router = useRouter();
   const theme = useAppTheme();
   const unica = useUnica();
+  const { setRoomsTab } = useSettings();
   const { grades, error, loading } = unica;
   const connected = unica.pronote;
   const needsLogin = !connected || error?.kind === 'credentials';
@@ -59,6 +61,13 @@ export default function GradesScreen() {
     if (id === grades?.period?.id || loading) return;
     haptics('selection');
     loadGrades(id);
+  }
+
+  // pas à polytech : l'onglet devient les salles libres, ouvert tout de suite
+  function switchToRooms() {
+    haptics('success');
+    router.navigate('/rooms');
+    setRoomsTab(true);
   }
 
   function openAccount() {
@@ -116,14 +125,22 @@ export default function GradesScreen() {
           />
         </Card>
       )}
-      {needsLogin && !unavailable && (
+      {needsLogin && (
         <ListGroup>
+          {!unavailable && (
+            <ListItem
+              icon="open-in-app"
+              title="Ouvrir l'app PronoteCampus"
+              subtitle="Ou la version web si l'app n'est pas installée"
+              external
+              onPress={openApp}
+            />
+          )}
           <ListItem
-            icon="open-in-app"
-            title="Ouvrir l'app PronoteCampus"
-            subtitle="Ou la version web si l'app n'est pas installée"
-            external
-            onPress={openApp}
+            icon="door-open"
+            title="Remplacer cet onglet par les salles libres"
+            subtitle="Modifiable dans Mes comptes"
+            onPress={switchToRooms}
           />
         </ListGroup>
       )}

@@ -68,7 +68,7 @@ export default function UnicaScreen() {
 
   // un bloc par section, sans fragment : screen espace ses enfants directs de façon égale
   return (
-    <Screen modal title="Compte UniCA" subtitle="Ton compte de l'université" overlay={<ModalAlertHost />}>
+    <Screen modal title="Mes comptes" subtitle="UniCA et Izly" overlay={<ModalAlertHost />}>
       {connected && (
         <AccountCard name={unica.profile?.name ?? unica.name ?? 'Compte UniCA'} login={unica.profile?.login} />
       )}
@@ -95,6 +95,7 @@ export default function UnicaScreen() {
       )}
       {connected && <Services pronote={unica.pronote} unavailable={unica.pronoteUnavailable} />}
       {connected && unica.profile && <EdtChoice profile={unica.profile} />}
+      <TabChoice />
       <IzlySection />
       {IS_BETA && <Journal />}
       {/* actions du compte en dernier, la déconnexion tout en bas */}
@@ -181,6 +182,7 @@ function AccountDetails({ profile }: { profile: UnicaProfile }) {
 
 function Services({ pronote, unavailable }: { pronote: boolean; unavailable: boolean }) {
   const router = useRouter();
+  const { roomsTab } = useSettings();
 
   return (
     <View>
@@ -197,10 +199,40 @@ function Services({ pronote, unavailable }: { pronote: boolean; unavailable: boo
                 ? 'PronoteCampus · réservé à Polytech'
                 : 'PronoteCampus · à reconnecter'
           }
-          onPress={() => {
-            haptics('light');
-            router.push('/grades');
-          }}
+          onPress={
+            roomsTab
+              ? undefined
+              : () => {
+                  haptics('light');
+                  router.push('/grades');
+                }
+          }
+        />
+      </ListGroup>
+    </View>
+  );
+}
+
+// hors polytech, pas de notes : les salles libres prennent leur onglet
+function TabChoice() {
+  const { roomsTab, setRoomsTab } = useSettings();
+
+  function toggle(on: boolean) {
+    haptics('selection');
+    setRoomsTab(on);
+  }
+
+  return (
+    <View>
+      <SectionTitle title="Barre d'onglets" />
+      <ListGroup>
+        <ListItem
+          icon="door-open"
+          tone="primary"
+          title="Salles libres à la place des notes"
+          subtitle={roomsTab ? 'Onglet Salles' : 'Onglet Notes'}
+          onPress={() => toggle(!roomsTab)}
+          right={<Switch value={roomsTab} onValueChange={toggle} />}
         />
       </ListGroup>
     </View>

@@ -12,6 +12,7 @@ import { SectionTitle } from '@/src/components/ui/SectionTitle';
 import { Watermark } from '@/src/components/ui/Watermark';
 import { APP_VERSION, BUILD_COMMIT, IS_BETA, LINKS } from '@/src/constants/config';
 import { useSettings } from '@/src/context/SettingsContext';
+import { useIzly } from '@/src/hooks/useIzly';
 import { useUnica } from '@/src/hooks/useUnica';
 import { alertNotificationsDenied, NOTIFICATIONS_SUPPORTED, requestReminderPermission } from '@/src/services/reminders';
 import { LIVE_ACTIVITIES_SUPPORTED } from '@/src/services/widgets';
@@ -25,7 +26,12 @@ export function SettingsScreen({ tab = false }: { tab?: boolean }) {
   const theme = useAppTheme();
   const settings = useSettings();
   const unica = useUnica();
-  const unicaName = unica.profile?.name ?? unica.name;
+  const izly = useIzly();
+  // comptes connectés, en sous-titre court
+  const accounts = [
+    unica.profile !== null || unica.pronote ? 'UniCA' : null,
+    izly.session ? 'Izly' : null,
+  ].filter((name): name is string => name !== null);
   const [notice, setNotice] = useState<string | null>(null);
 
   function navigate(href: '/appearance' | '/servers' | '/edt-config' | '/unica') {
@@ -104,8 +110,8 @@ export function SettingsScreen({ tab = false }: { tab?: boolean }) {
         <ListGroup>
           <ListItem
             icon="account-school-outline"
-            title="Compte UniCA"
-            subtitle={unicaName ? `Connecté · ${unicaName}` : 'Notes et emploi du temps, non connecté'}
+            title="Mes comptes"
+            subtitle={accounts.length > 0 ? accounts.join(' · ') : 'Aucun compte connecté'}
             onPress={() => navigate('/unica')}
           />
           <ListItem

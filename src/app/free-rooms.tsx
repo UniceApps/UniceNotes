@@ -34,7 +34,12 @@ import {
 const DEFAULT_DURATION = 60;
 const NO_BOOKINGS: RoomBooking[] = [];
 
-export default function FreeRoomsScreen() {
+// écran poussé depuis l'ENT, ou onglet à la place des notes
+export default function FreeRoomsRoute() {
+  return <FreeRoomsScreen />;
+}
+
+export function FreeRoomsScreen({ tab = false }: { tab?: boolean }) {
   const theme = useAppTheme();
   const colors = getStatusColors(theme);
   const focused = useIsFocused();
@@ -136,6 +141,7 @@ export default function FreeRoomsScreen() {
 
   return (
     <Screen
+      tab={tab}
       title="Salles libres"
       subtitle={updatedAt ? `Mis à jour à ${updatedAt}` : 'Disponibilités du jour'}
       actions={<HeaderButton icon="refresh" label="Actualiser" disabled={loading} onPress={refresh} />}

@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 
+import { OOBE_VERSION } from '@/src/constants/config';
 import { resetExams } from '@/src/hooks/useExams';
 import { logoutIzly } from '@/src/hooks/useIzly';
 import { resetPinnedApps } from '@/src/hooks/usePinnedApps';
@@ -18,7 +19,10 @@ export interface Settings {
   izlyHome: boolean;
   liveActivities: boolean;
   notifications: boolean;
+  // configuration initiale faite dans sa version actuelle (OOBE_VERSION)
   oobeCompleted: boolean;
+  // onglet salles libres à la place des notes (hors polytech)
+  roomsTab: boolean;
 }
 
 interface SettingsContextValue extends Settings {
@@ -29,6 +33,7 @@ interface SettingsContextValue extends Settings {
   setLiveActivities: (on: boolean) => void;
   setNotifications: (on: boolean) => void;
   setOobeCompleted: (done: boolean) => void;
+  setRoomsTab: (on: boolean) => void;
   clearAllData: () => Promise<void>;
 }
 
@@ -40,25 +45,35 @@ const DEFAULT_SETTINGS: Settings = {
   liveActivities: true,
   notifications: true,
   oobeCompleted: false,
+  roomsTab: false,
 };
+
+// lu hors de React par l'ouverture des services de l'ENT : un onglet masqué ne s'ouvre pas
+let roomsTabEnabled = false;
+export const isGradesTabHidden = () => roomsTabEnabled;
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
 
 // lu une seule fois, avant le premier rendu (voir app/_layout.tsx)
 export async function loadSettings(): Promise<Settings> {
-  const [adeid, haptics, holidays, izlyHome, liveActivities, notifications, oobeCompleted] = await Promise.all([
-    secureStorage.get('adeid'),
-    storage.get('haptics'),
-    storage.get('holidays'),
-    storage.get('izlyHome'),
-    storage.get('liveActivities'),
-    storage.get('notifications'),
-    storage.get('oobeCompleted'),
-  ]);
+  const [adeid, haptics, holidays, izlyHome, liveActivities, notifications, oobeCompleted, roomsTab] =
+    await Promise.all([
+      secureStorage.get('adeid'),
+      storage.get('haptics'),
+      storage.get('holidays'),
+      storage.get('izlyHome'),
+      storage.get('liveActivities'),
+      storage.get('notifications'),
+      storage.get('oobeCompleted'),
+      storage.get('roomsTab'),
+    ]);
 
   // "demo" : ancien marqueur « non configuré » des versions < 3.4
   const code = adeid && adeid !== 'demo' ? adeid : null;
   setHapticsEnabled(haptics !== 'false');
+  roomsTabEnabled = roomsTab === 'true';
+  // "true" : version 1, d'avant le numéro de version
+  const oobeVersion = oobeCompleted === 'true' ? 1 : Number(oobeCompleted) || 0;
 
   return {
     adeid: code,
@@ -67,8 +82,8 @@ export async function loadSettings(): Promise<Settings> {
     izlyHome: izlyHome !== 'false',
     liveActivities: liveActivities !== 'false',
     notifications: notifications !== 'false',
-    // un edt déjà configuré vient d'une version sans configuration initiale
-    oobeCompleted: oobeCompleted === 'true' || code !== null,
+    oobeCompleted: oobeVersion >= OOBE_VERSION,
+    roomsTab: roomsTabEnabled,
   };
 }
 
@@ -114,18 +129,30 @@ export function SettingsProvider({ initial, children }: { initial: Settings; chi
 
     setOobeCompleted(done) {
       update({ oobeCompleted: done });
-      if (done) storage.set('oobeCompleted', 'true');
+      if (done) storage.set('oobeCompleted', String(OOBE_VERSION));
       else storage.remove('oobeCompleted');
+    },
+
+    setRoomsTab(on) {
+      update({ roomsTab: on });
+      roomsTabEnabled = on;
+      storage.set('roomsTab', String(on));
     },
 
     async clearAllData() {
       // connexions aux services de l'ENT comprises
-      await Promise.all([secureStorage.remove('adeid'), storage.clear(), logoutIzly(), signOutUnica()]);
+      await Promise.all([
+        secureStorage.remove('adeid'),
+        storage.clear(),
+        logoutIzly(),
+        signOutUnica(),
+      ]);
       clearCalendarCache();
       resetTheme();
       resetPinnedApps();
       resetExams();
       setHapticsEnabled(true);
+      roomsTabEnabled = false;
       setSettings(DEFAULT_SETTINGS);
     },
   };
