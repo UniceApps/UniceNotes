@@ -10,11 +10,11 @@
 
 **✨ Disponible sur iOS**
 
-<a href='https://apps.apple.com/fr/app/unicenotes/id1668992337'><img width='200' alt='Get the app on App Store' src='https://github.com/UniceApps/UniceNotes-Website/raw/main/assets/img/appstore.png'/></a>
+<a href='https://apps.apple.com/fr/app/unicenotes/id1668992337'><img width='200' alt='Get the app on App Store' src='https://cdn.jsdelivr.net/gh/UniceApps/UniceNotes-Website@3a00cd2849101198add4d3416f94afb2a27eb159/assets/img/appstore.png'/></a>
 
 **✨ Disponible sur Android**
 
-<a href='https://play.google.com/store/apps/details?id=fr.hugofnm.unicenotes'><img width='200' alt='Get the app on Play Store' src='https://github.com/UniceApps/UniceNotes-Website/raw/main/assets/img/googleplay.png'/></a>
+<a href='https://play.google.com/store/apps/details?id=fr.hugofnm.unicenotes'><img width='200' alt='Get the app on Play Store' src='https://cdn.jsdelivr.net/gh/UniceApps/UniceNotes-Website@3a00cd2849101198add4d3416f94afb2a27eb159/assets/img/googleplay.png'/></a>
 
 ## ⚠️ Documentation
 

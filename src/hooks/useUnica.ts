@@ -9,6 +9,7 @@ import {
   type PronoteAccount,
   type PronoteErrorKind,
   type PronoteGrades,
+  type PronotePeriod,
   type PronoteSession,
 } from '@/src/services/pronote';
 import { IS_BETA } from '@/src/constants/config';
@@ -195,6 +196,18 @@ export function selectGradesPeriod(periodId: string): Promise<void> {
   return loadGrades(periodId);
 }
 
+// période en cours encore vide (bulletin publié) : la précédente du même public qui a des notes
+async function previousWithGrades(current: PronoteSession, grades: PronoteGrades): Promise<PronoteGrades> {
+  const { periods, period } = grades;
+  const index = periods.findIndex((item) => item.id === period?.id);
+  for (let i = index - 1; i >= 0; i--) {
+    if (periods[i].group?.N !== period?.group?.N) continue;
+    const earlier = await fetchGrades(current, periods[i].id, periods);
+    if (earlier.subjects.length || earlier.average !== null) return earlier;
+  }
+  return grades;
+}
+
 // notes de la période choisie, sinon la période en cours ; une session expirée est rouverte une fois
 export async function loadGrades(requested?: string): Promise<void> {
   if (!account || state.loading) return;
@@ -202,16 +215,22 @@ export async function loadGrades(requested?: string): Promise<void> {
   try {
     const pinned = requested ? null : await storage.get('pronotePeriod').catch(() => null);
     const periodId = requested ?? pinned ?? undefined;
+    const load = async (current: PronoteSession, known?: PronotePeriod[]) => {
+      const grades = await fetchGrades(current, periodId, known);
+      // choix automatique seulement, jamais un semestre choisi à la main
+      const auto = !requested && grades.period?.id !== pinned && grades.period?.current;
+      return auto && !grades.subjects.length && grades.average === null
+        ? previousWithGrades(current, grades)
+        : grades;
+    };
     const reused = session !== null;
     try {
       // session déjà ouverte : les périodes connues évitent de les redemander
-      emit({
-        grades: await fetchGrades(session ?? (await connect()), periodId, reused ? state.grades?.periods : undefined),
-      });
+      emit({ grades: await load(session ?? (await connect()), reused ? state.grades?.periods : undefined) });
     } catch (error) {
       if (!reused || (error instanceof PronoteError && error.kind === 'credentials')) throw error;
       session = null;
-      emit({ grades: await fetchGrades(await connect(), periodId) });
+      emit({ grades: await load(await connect()) });
     }
     // période disparue (nouvelle année) : retour à la période en cours
     if (pinned && state.grades?.period?.id !== pinned) storage.remove('pronotePeriod').catch(() => {});
