@@ -1,8 +1,9 @@
 import { Share, View } from 'react-native';
 
 import { useRouter } from 'expo-router';
-import { Button, Icon, Switch, Text } from 'react-native-paper';
+import { Icon, Switch, Text } from 'react-native-paper';
 
+import { openUnicaLogin } from '@/src/components/unica/UnicaConsent';
 import { ModalAlertHost, showAlert } from '@/src/components/ui/AlertSheet';
 import { Card } from '@/src/components/ui/Card';
 import { EmptyState } from '@/src/components/ui/EmptyState';
@@ -35,14 +36,11 @@ function formatYear(year: string): string {
 
 // compte unica : infos lues sur le cas et services qui en dépendent
 export default function UnicaScreen() {
-  const router = useRouter();
-  const theme = useAppTheme();
   const unica = useUnica();
   const connected = unica.profile !== null || unica.pronote;
 
   function signIn() {
-    haptics('light');
-    router.push('/unica-login');
+    openUnicaLogin();
   }
 
   function signOut() {
@@ -72,7 +70,7 @@ export default function UnicaScreen() {
       {connected && (
         <AccountCard name={unica.profile?.name ?? unica.name ?? 'Compte UniCA'} login={unica.profile?.login} />
       )}
-      {connected && unica.profile && <AccountDetails profile={unica.profile} />}
+      {connected && <AccountDetails profile={unica.profile} onSignIn={signIn} onSignOut={signOut} />}
       {connected && !unica.profile && (
         <Card>
           <EmptyState
@@ -97,17 +95,6 @@ export default function UnicaScreen() {
       {connected && unica.profile && <EdtChoice profile={unica.profile} />}
       <IzlySection />
       {IS_BETA && <Journal />}
-      {/* actions du compte en dernier, la déconnexion tout en bas */}
-      {connected && (
-        <View style={{ gap: 4 }}>
-          <Button mode="contained-tonal" icon="login" onPress={signIn}>
-            Se reconnecter
-          </Button>
-          <Button mode="text" icon="logout" textColor={theme.colors.error} onPress={signOut}>
-            Se déconnecter
-          </Button>
-        </View>
-      )}
       {/* réglage secondaire, tout en bas */}
       <TabChoice />
     </Screen>
@@ -156,19 +143,28 @@ function AccountCard({ name, login }: { name: string; login?: string }) {
   );
 }
 
-function AccountDetails({ profile }: { profile: UnicaProfile }) {
-  const program = [profile.program, profile.year && formatYear(profile.year)].filter(Boolean).join(' · ');
+interface AccountDetailsProps {
+  profile: UnicaProfile | null;
+  onSignIn: () => void;
+  onSignOut: () => void;
+}
+
+// infos du compte puis ses actions, dans le même bloc que les autres comptes
+function AccountDetails({ profile, onSignIn, onSignOut }: AccountDetailsProps) {
+  const program = profile
+    ? [profile.program, profile.year && formatYear(profile.year)].filter(Boolean).join(' · ')
+    : '';
 
   return (
     <View>
       <SectionTitle title="Compte" />
       <ListGroup>
-        {profile.studentId && (
+        {profile?.studentId && (
           <ListItem icon="card-account-details-outline" title="Numéro étudiant" subtitle={profile.studentId} />
         )}
-        {profile.email && <ListItem icon="email-outline" title="Adresse mail" subtitle={profile.email} />}
+        {profile?.email && <ListItem icon="email-outline" title="Adresse mail" subtitle={profile.email} />}
         {program !== '' && <ListItem icon="school-outline" title="Formation" subtitle={program} />}
-        {profile.validUntil && (
+        {profile?.validUntil && (
           <ListItem
             icon="calendar-clock-outline"
             tone="tertiary"
@@ -176,6 +172,8 @@ function AccountDetails({ profile }: { profile: UnicaProfile }) {
             subtitle={`Jusqu'au ${formatDate(profile.validUntil)}`}
           />
         )}
+        <ListItem icon="login" tone="primary" title="Se reconnecter" onPress={onSignIn} />
+        <ListItem icon="logout" tone="error" title="Se déconnecter du compte UniCA" onPress={onSignOut} />
       </ListGroup>
     </View>
   );

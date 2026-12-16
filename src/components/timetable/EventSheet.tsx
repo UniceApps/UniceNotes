@@ -14,7 +14,7 @@ import { getCourseColors, useAppTheme } from '@/src/theme';
 import type { CalendarEvent } from '@/src/types';
 import { formatSchedule } from '@/src/utils/agenda';
 import { DAY_MS, formatClock, formatDay, formatLongDate } from '@/src/utils/date';
-import { getCourseUrl } from '@/src/utils/deeplink';
+import { getCourseShareUrl } from '@/src/utils/deeplink';
 import { haptics } from '@/src/utils/haptics';
 
 // description affichée au plus, dont au moins la fin (souvent les enseignants)
@@ -117,7 +117,7 @@ function shareCourse(event: CalendarEvent) {
   const end = new Date(event.end.dateTime);
   const details = [`${formatLongDate(start)}, ${formatClock(start)} – ${formatClock(end)}`, event.room].filter(Boolean);
   Share.share({
-    message: `${event.title || 'Cours sans titre'} · ${details.join(' · ')}\n${getCourseUrl(event)}`,
+    message: `${event.title || 'Cours sans titre'} · ${details.join(' · ')}\n${getCourseShareUrl(event)}`,
   }).catch(() => {
     // partage annulé ou indisponible
   });

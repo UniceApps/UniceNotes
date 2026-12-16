@@ -18,6 +18,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { openUnicaLogin } from '@/src/components/unica/UnicaConsent';
 import darkBackground from '@/src/assets/lottie/background_login_dark.json';
 import lightBackground from '@/src/assets/lottie/background_login_light.json';
 import { IconPicker, ThemePicker } from '@/src/components/appearance/AppearancePickers';
@@ -45,7 +46,7 @@ interface ServiceOption {
 }
 
 const SERVICES: ServiceOption[] = [
-  { id: 'unica', title: 'UniCA', text: 'Notes' },
+  { id: 'unica', title: 'PronoteCampus', text: 'Notes' },
   { id: 'edt', title: 'EDT', text: 'Cours et widgets' },
   { id: 'izly', title: 'Izly', text: 'Paiement CROUS' },
 ];
@@ -147,7 +148,7 @@ export default function OobeScreen() {
             <Welcome onNext={() => goTo('services')} onSettings={() => router.push('/oobe/settings')} />
           )}
           {step === 'services' && <ServicesStep label={label} selected={selected} onToggle={toggle} onNext={next} />}
-          {step === 'unica' && <UnicaStep label={label} onSignIn={() => router.push('/unica-login')} onNext={next} />}
+          {step === 'unica' && <UnicaStep label={label} onSignIn={openUnicaLogin} onNext={next} />}
           {step === 'edt' && (
             <EdtStep label={label} adeid={adeid} onConfigure={() => router.push('/edt-config')} onNext={next} />
           )}

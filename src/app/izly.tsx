@@ -354,6 +354,12 @@ function ConnectForm({
           </Text>
         </View>
       </View>
+      {/* recharge non gérée par l'app, dit avant la connexion */}
+      <Banner
+        tone="tertiary"
+        icon="cash-remove"
+        text="Le rechargement n'est pas compatible : il se fait toujours dans l'app ou sur le site Izly."
+      />
       <TextInput
         mode="outlined"
         label="E-mail ou numéro de téléphone"

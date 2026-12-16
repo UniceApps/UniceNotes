@@ -1,14 +1,17 @@
 import { useRef, useState } from 'react';
-import { Linking, Platform, View } from 'react-native';
+import { Linking, Platform, StyleSheet, View } from 'react-native';
 
+import { BottomSheetModalProvider, type BottomSheetModal } from '@gorhom/bottom-sheet';
 import { useRouter } from 'expo-router';
-import { ActivityIndicator, Icon, ProgressBar, Text } from 'react-native-paper';
+import { ActivityIndicator, Button, Icon, ProgressBar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent, type WebViewNavigation } from 'react-native-webview';
 import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
 
 import { ModalAlertHost, showAlert } from '@/src/components/ui/AlertSheet';
 import { Banner } from '@/src/components/ui/Banner';
+import { Sheet } from '@/src/components/ui/Sheet';
+import { SheetContent } from '@/src/components/ui/SheetContent';
 import { HeaderButton, ScreenHeader } from '@/src/components/ui/ScreenHeader';
 import { useSettings } from '@/src/context/SettingsContext';
 import { signInUnica } from '@/src/hooks/useUnica';
@@ -34,6 +37,12 @@ export default function UnicaLoginScreen() {
   const { adeid, setAdeid } = useSettings();
   const c = theme.colors;
   const webRef = useRef<WebView<object>>(null);
+  const infoRef = useRef<BottomSheetModal>(null);
+
+  function showInfo() {
+    haptics('light');
+    infoRef.current?.present();
+  }
   // un ticket ne sert qu'une fois
   const started = useRef(false);
   const onProfile = useRef<((profile: UnicaProfile | null) => void) | null>(null);
@@ -185,21 +194,18 @@ export default function UnicaLoginScreen() {
         backgroundColor: c.background,
       }}
     >
-      <View style={{ paddingHorizontal: 20, paddingTop: 8 }}>
+      <View style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12 }}>
         <ScreenHeader
           modal
           title="Compte UniCA"
           subtitle="Connecte-toi sur la page de l'université"
-          actions={<HeaderButton icon="refresh" label="Recharger la page" onPress={retry} disabled={pending} />}
+          actions={
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <HeaderButton icon="shield-lock-outline" label="Confidentialité" onPress={showInfo} />
+              <HeaderButton icon="refresh" label="Recharger la page" onPress={retry} disabled={pending} />
+            </View>
+          }
         />
-      </View>
-
-      <View style={{ flexDirection: 'row', gap: 12, paddingHorizontal: 24, paddingVertical: 12 }}>
-        <Icon source="shield-lock-outline" size={20} color={c.onSurfaceVariant} />
-        <Text variant="bodySmall" style={{ flex: 1, color: c.onSurfaceVariant }}>
-          Ton mot de passe reste sur le CAS de l&apos;université : l&apos;app ne le voit pas. Elle garde seulement les
-          infos de ton compte et un jeton PronoteCampus, chiffrés sur ton appareil.
-        </Text>
       </View>
 
       {error && (
@@ -275,6 +281,22 @@ export default function UnicaLoginScreen() {
             <Text variant="bodyMedium">Connexion à ton compte UniCA…</Text>
           </View>
         )}
+      </View>
+      {/* écran modal : la feuille a besoin de son propre provider pour passer au-dessus */}
+      <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+        <BottomSheetModalProvider>
+          <Sheet sheetRef={infoRef}>
+            <SheetContent
+              icon="shield-lock-outline"
+              title="Ta connexion reste privée"
+              text="Ton mot de passe reste sur le CAS de l'université : l'app ne le voit pas. Elle garde seulement les infos de ton compte et un jeton PronoteCampus, chiffrés sur ton appareil."
+            >
+              <Button mode="contained-tonal" onPress={() => infoRef.current?.dismiss()}>
+                Compris
+              </Button>
+            </SheetContent>
+          </Sheet>
+        </BottomSheetModalProvider>
       </View>
       <ModalAlertHost />
     </View>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { BottomSheetModalProvider, type BottomSheetModal } from '@gorhom/bottom-sheet';
@@ -20,6 +20,8 @@ export interface AlertOptions {
   title: string;
   message?: string;
   icon?: string;
+  // contenu libre entre le texte et les boutons
+  content?: ReactNode;
   // un seul bouton OK par défaut
   buttons?: AlertButton[];
 }
@@ -82,6 +84,7 @@ export function AlertHost() {
           title={alert.title}
           text={alert.message}
         >
+          {alert.content}
           {actions.map((button, index) => (
             <Button
               key={button.text}

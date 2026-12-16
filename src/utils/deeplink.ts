@@ -52,6 +52,11 @@ export function getCourseUrl(event: CalendarEvent): string {
   return `unicenotes://edt/course/${getCourseHash(event)}`;
 }
 
+// lien à partager : passe par le site, qui ouvre l'app ou le store
+export function getCourseShareUrl(event: CalendarEvent): string {
+  return `https://notes.metrixmedia.fr/edt/course/${getCourseHash(event)}`;
+}
+
 const COURSE_LINK_PATTERN = new RegExp(`^unicenotes://edt/course/([0-9A-Za-z]{${COURSE_HASH_LENGTH}})/?$`, 'i');
 
 // ni query string ni fragment ni segment en trop, un "/" final est toléré

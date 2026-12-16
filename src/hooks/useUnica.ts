@@ -185,14 +185,23 @@ export async function signOutUnica(): Promise<void> {
     secureStorage.remove('pronote'),
     secureStorage.remove('unica'),
     storage.remove('pronoteUnavailable').catch(() => {}),
+    storage.remove('pronotePeriod').catch(() => {}),
   ]);
 }
 
-// notes de la période, la période en cours par défaut ; une session expirée est rouverte une fois
-export async function loadGrades(periodId?: string): Promise<void> {
+// semestre choisi à la main, gardé : pronote passe au suivant dès la publication du bulletin
+export function selectGradesPeriod(periodId: string): Promise<void> {
+  storage.set('pronotePeriod', periodId).catch(() => {});
+  return loadGrades(periodId);
+}
+
+// notes de la période choisie, sinon la période en cours ; une session expirée est rouverte une fois
+export async function loadGrades(requested?: string): Promise<void> {
   if (!account || state.loading) return;
   emit({ loading: true, error: null });
   try {
+    const pinned = requested ? null : await storage.get('pronotePeriod').catch(() => null);
+    const periodId = requested ?? pinned ?? undefined;
     const reused = session !== null;
     try {
       // session déjà ouverte : les périodes connues évitent de les redemander
@@ -204,6 +213,8 @@ export async function loadGrades(periodId?: string): Promise<void> {
       session = null;
       emit({ grades: await fetchGrades(await connect(), periodId) });
     }
+    // période disparue (nouvelle année) : retour à la période en cours
+    if (pinned && state.grades?.period?.id !== pinned) storage.remove('pronotePeriod').catch(() => {});
   } catch (error) {
     // jeton refusé : la session de l'app n'existe plus, il faut repasser par le cas
     if (error instanceof PronoteError && error.kind === 'credentials') session = null;

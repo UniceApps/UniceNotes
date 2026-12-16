@@ -127,7 +127,7 @@ export function DeepLinkHandler() {
         }
         break;
       case 'edt':
-        if (target.code) {
+        if (target.code && target.code !== adeid) {
           // edt temporaire : lecture seule, l'edt enregistré n'est jamais modifié
           if (!pathname.startsWith('/edt/') || currentCode !== target.code) {
             reset();

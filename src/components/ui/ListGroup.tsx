@@ -1,4 +1,4 @@
-import { Children, Fragment, type ReactNode } from 'react';
+import { Children, Fragment, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { Icon, Text, TouchableRipple } from 'react-native-paper';
@@ -8,9 +8,18 @@ import { useAppTheme, type Tone } from '@/src/theme';
 import { Card } from './Card';
 import { IconBadge } from './IconBadge';
 
+// les fragments comptent comme leurs lignes, pour avoir les séparateurs entre elles
+function flatten(children: ReactNode): ReactNode[] {
+  return Children.toArray(children).flatMap((child) =>
+    isValidElement(child) && child.type === Fragment
+      ? flatten((child as ReactElement<{ children?: ReactNode }>).props.children)
+      : [child],
+  );
+}
+
 export function ListGroup({ children }: { children: ReactNode }) {
   const theme = useAppTheme();
-  const items = Children.toArray(children);
+  const items = flatten(children);
 
   return (
     <Card padded={false}>

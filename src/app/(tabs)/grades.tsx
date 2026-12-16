@@ -4,6 +4,7 @@ import { RefreshControl, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Chip, Text } from 'react-native-paper';
 
+import { openUnicaLogin } from '@/src/components/unica/UnicaConsent';
 import { GradesSummary } from '@/src/components/grades/GradesSummary';
 import { SubjectCard } from '@/src/components/grades/SubjectCard';
 import { Banner } from '@/src/components/ui/Banner';
@@ -14,7 +15,7 @@ import { Screen } from '@/src/components/ui/Screen';
 import { HeaderButton } from '@/src/components/ui/ScreenHeader';
 import { Bone, Skeleton } from '@/src/components/ui/Skeleton';
 import { useSettings } from '@/src/context/SettingsContext';
-import { loadGrades, useUnica } from '@/src/hooks/useUnica';
+import { loadGrades, selectGradesPeriod, useUnica } from '@/src/hooks/useUnica';
 import { useAppTheme } from '@/src/theme';
 import { openNativeApp } from '@/src/utils/browser';
 import { haptics } from '@/src/utils/haptics';
@@ -37,8 +38,7 @@ export default function GradesScreen() {
   }, [connected, grades, error, loading]);
 
   function signIn() {
-    haptics('light');
-    router.push('/unica-login');
+    openUnicaLogin();
   }
 
   function openWeb() {
@@ -60,7 +60,7 @@ export default function GradesScreen() {
   function selectPeriod(id: string) {
     if (id === grades?.period?.id || loading) return;
     haptics('selection');
-    loadGrades(id);
+    selectGradesPeriod(id);
   }
 
   // pas à polytech : l'onglet devient les salles libres, ouvert tout de suite

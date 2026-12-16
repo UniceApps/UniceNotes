@@ -45,6 +45,7 @@ Unencrypted key-value storage for non-sensitive preferences.
 - `izlyHome`: `false` when the Izly tile (QR code or invitation) is hidden from the home screen
 - `izlyInviteDismissed`: `1` once the home screen's invitation to add an Izly account has been closed
 - `pronoteUnavailable`: `1` when PronoteCampus refused the UniCA account at sign-in (students outside Polytech), so the app stops inviting to connect it
+- `pronotePeriod`: PronoteCampus grading period picked manually, kept so the grades stay on it when PronoteCampus moves its current period (removed when the period no longer exists)
 - `setupInvitesDismissed`: JSON list of the home screen invitations closed by the user (`edt`, `pronote`)
 - `pronoteJournal`: beta mode only (`IS_BETA`), PronoteCampus connection steps (no login, password or token, only short token fingerprints), kept across launches to debug sign-in
 

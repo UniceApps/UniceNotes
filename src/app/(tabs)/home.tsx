@@ -4,6 +4,7 @@ import { RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Text } from 'react-native-paper';
 
+import { openUnicaLogin } from '@/src/components/unica/UnicaConsent';
 import { EntAppIcon } from '@/src/components/ent/EntAppIcon';
 import { AnnouncementSheet } from '@/src/components/home/AnnouncementSheet';
 import { HomeHeader } from '@/src/components/home/HomeHeader';
@@ -127,7 +128,7 @@ export default function HomeScreen() {
       badge: <EntAppIcon app={pronoteApp} size={40} />,
       title: "Tes notes en un coup d'œil",
       text: 'Ta moyenne ici et toutes tes notes, avec une seule connexion.',
-      onOpen: () => router.push('/unica-login'),
+      onOpen: openUnicaLogin,
       onDismiss: () => setups.dismiss('pronote'),
     });
   }

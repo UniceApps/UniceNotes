@@ -24,6 +24,7 @@ export type StorageKey =
   | 'izlyInviteDismissed'
   | 'setupInvitesDismissed'
   | 'pronoteUnavailable'
+  | 'pronotePeriod'
   | 'izlyHome'
   | 'roomsTab'
   // mode bêta uniquement
