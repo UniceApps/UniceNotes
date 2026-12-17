@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { RefreshControl } from 'react-native';
 
 import { useRouter } from 'expo-router';
@@ -12,6 +12,7 @@ import { NextClassCard } from '@/src/components/home/NextClassCard';
 import { QuickAccess } from '@/src/components/home/QuickAccess';
 import { SetupCarousel, useDismissedSetups, type SetupInvite } from '@/src/components/home/SetupCarousel';
 import { useIzlyInvite } from '@/src/components/izly/IzlyInvite';
+import { openIzlyReconnect } from '@/src/components/izly/IzlyLinkPrompt';
 import { IzlyPaySheet, type IzlyPayHandle } from '@/src/components/izly/IzlyPaySheet';
 import { isLunchTime } from '@/src/components/izly/IzlyPayTile';
 import { Banner } from '@/src/components/ui/Banner';
@@ -20,7 +21,8 @@ import { Screen } from '@/src/components/ui/Screen';
 import { getEntApp } from '@/src/constants/ent';
 import { useSettings } from '@/src/context/SettingsContext';
 import { useAgenda } from '@/src/hooks/useAgenda';
-import { syncIzly } from '@/src/hooks/useIzly';
+import { syncIzly, useIzly } from '@/src/hooks/useIzly';
+import { useServiceStatus } from '@/src/hooks/useServiceStatus';
 import { loadGrades, useUnica } from '@/src/hooks/useUnica';
 import { useAppTheme } from '@/src/theme';
 import { formatExamReminder } from '@/src/utils/agenda';
@@ -37,6 +39,11 @@ export default function HomeScreen() {
   const unica = useUnica();
   const izlyInvite = useIzlyInvite();
   const setups = useDismissedSetups();
+  const pronoteStatus = useServiceStatus('pronote');
+  const izlyStatus = useServiceStatus('izly');
+  const izly = useIzly();
+  // alertes de reconnexion masquées jusqu'au prochain lancement
+  const [hiddenAlerts, setHiddenAlerts] = useState<string[]>([]);
   // à l'heure du déjeuner, izly propose le qr code
   const lunch = isLunchTime(agenda.now);
 
@@ -106,6 +113,36 @@ export default function HomeScreen() {
   const pronoteApp = getEntApp('pronote');
   const izlyApp = getEntApp('izly');
   const invites: SetupInvite[] = [];
+  const hideAlert = (id: string) => {
+    haptics('selection');
+    setHiddenAlerts((ids) => [...ids, id]);
+  };
+  // un service connecté qui demande une reconnexion passe avant les invitations
+  if (pronoteStatus === 'reconnect' && pronoteApp && !hiddenAlerts.includes('pronote-reconnect')) {
+    invites.push({
+      id: 'pronote-reconnect',
+      badge: <EntAppIcon app={pronoteApp} size={40} />,
+      title: 'Reconnecte-toi à PronoteCampus',
+      text: 'La connexion a expiré : tes notes ne sont plus mises à jour.',
+      tone: 'error',
+      onOpen: openUnicaLogin,
+      onDismiss: () => hideAlert('pronote-reconnect'),
+    });
+  }
+  if (izlyStatus === 'reconnect' && izlyApp && !hiddenAlerts.includes('izly-reconnect')) {
+    invites.push({
+      id: 'izly-reconnect',
+      badge: <EntAppIcon app={izlyApp} size={40} />,
+      title: 'Reconnecte-toi à Izly',
+      text:
+        izly.linkSentAt !== null
+          ? 'Colle le lien reçu par SMS pour retrouver ton solde et ton QR code.'
+          : "Izly a fermé la session, souvent après une connexion dans l'app officielle.",
+      tone: 'error',
+      onOpen: () => openIzlyReconnect(),
+      onDismiss: () => hideAlert('izly-reconnect'),
+    });
+  }
   if (!agenda.configured && setups.dismissed && !setups.dismissed.includes('edt')) {
     invites.push({
       id: 'edt',

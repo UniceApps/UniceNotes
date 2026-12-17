@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { RefreshControl, View } from 'react-native';
 
+import * as Clipboard from 'expo-clipboard';
+import { useLocalSearchParams } from 'expo-router';
 import { Button, HelperText, Text, TextInput } from 'react-native-paper';
 
 import { EntAppIcon } from '@/src/components/ent/EntAppIcon';
@@ -23,7 +25,7 @@ import {
   type IzlyState,
 } from '@/src/hooks/useIzly';
 import { useNow } from '@/src/hooks/useNow';
-import { IzlyError, type IzlyOperation, type IzlyOperationKind } from '@/src/services/izly';
+import { findIzlyLink, IzlyError, type IzlyOperation, type IzlyOperationKind } from '@/src/services/izly';
 import { useAppTheme, type Tone } from '@/src/theme';
 import { openNativeApp, openURL } from '@/src/utils/browser';
 import { formatClock, formatDay } from '@/src/utils/date';
@@ -51,10 +53,20 @@ export default function IzlyScreen() {
   const izly = useIzly();
   const now = useNow();
   const payRef = useRef<IzlyPayHandle>(null);
+  // ?reconnect=… : ouvert depuis une alerte (carrousel, sms reçu), nouvelle valeur à chaque fois
+  // link : lien déjà lu dans le presse-papiers par la feuille du sms
+  const { reconnect, link } = useLocalSearchParams<{ reconnect?: string; link?: string }>();
   // session expirée : formulaire de connexion par-dessus le compte
-  const [reconnecting, setReconnecting] = useState(false);
+  const [reconnecting, setReconnecting] = useState(!!reconnect);
   const hasSession = izly.session !== null;
   const connected = hasSession && !reconnecting;
+
+  // nouvelle alerte alors que l'écran est déjà ouvert : le formulaire revient
+  const [lastReconnect, setLastReconnect] = useState(reconnect);
+  if (reconnect !== lastReconnect) {
+    setLastReconnect(reconnect);
+    if (reconnect) setReconnecting(true);
+  }
 
   // à l'ouverture, puis en tirant vers le bas
   useEffect(() => {
@@ -110,9 +122,11 @@ export default function IzlyScreen() {
         <Banner
           tone="error"
           icon="account-alert-outline"
-          text="Session expirée"
+          text={
+            izly.linkSentAt !== null ? "Izly t'a envoyé un lien par SMS" : (izly.error ?? 'Izly a fermé la session')
+          }
           action={{
-            label: 'Reconnecter',
+            label: izly.linkSentAt !== null ? 'Coller le lien' : 'Reconnecter',
             onPress: () => {
               haptics('light');
               setReconnecting(true);
@@ -143,7 +157,12 @@ export default function IzlyScreen() {
 
       {izly.loaded && !connected && (
         <ConnectForm
+          // remonté à chaque alerte : étape et lien repartent de zéro
+          key={reconnect}
+          initialLink={link}
           initialLogin={izly.session?.login ?? ''}
+          // izly vient d'envoyer un lien : identifiants gardés, on passe directement au lien
+          resumePassword={izly.expired && izly.linkSentAt !== null ? izly.session?.password : undefined}
           onCancel={reconnecting ? () => setReconnecting(false) : undefined}
           onConnected={() => setReconnecting(false)}
         />
@@ -246,18 +265,23 @@ const errorMessage = (error: unknown) =>
 // identifiant et code secret, puis lien d'activation reçu par sms ou e-mail
 function ConnectForm({
   initialLogin,
+  resumePassword,
+  initialLink,
   onCancel,
   onConnected,
 }: {
   initialLogin: string;
+  resumePassword?: string;
+  // collé depuis la feuille du sms : connexion lancée à l'ouverture
+  initialLink?: string;
   onCancel?: () => void;
   onConnected: () => void;
 }) {
   const theme = useAppTheme();
-  const [step, setStep] = useState<'credentials' | 'link'>('credentials');
+  const [step, setStep] = useState<'credentials' | 'link'>(resumePassword ? 'link' : 'credentials');
   const [login, setLogin] = useState(initialLogin);
-  const [password, setPassword] = useState('');
-  const [link, setLink] = useState('');
+  const [password, setPassword] = useState(resumePassword ?? '');
+  const [link, setLink] = useState(initialLink ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // numéro de téléphone : sans espaces ni points
@@ -281,12 +305,21 @@ function ConnectForm({
     }
   }
 
-  async function activate() {
-    if (!link.trim() || busy) return;
+  // lien collé depuis la feuille : une seule tentative, au montage
+  const autoActivated = useRef(false);
+  useEffect(() => {
+    if (autoActivated.current || !initialLink || !resumePassword) return;
+    autoActivated.current = true;
+    activate(initialLink);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function activate(value = link) {
+    if (!value.trim() || busy) return;
     setBusy(true);
     setError(null);
     try {
-      await activateIzly(link, identifier, password);
+      await activateIzly(value, identifier, password);
       haptics('success');
       onConnected();
     } catch (e) {
@@ -294,6 +327,20 @@ function ConnectForm({
       setError(errorMessage(e));
       setBusy(false);
     }
+  }
+
+  // un appui : le lien du presse-papiers est collé puis envoyé
+  async function paste() {
+    haptics('light');
+    const text = await Clipboard.getStringAsync().catch(() => '');
+    const found = findIzlyLink(text);
+    if (!found) {
+      haptics('error');
+      setError('Aucun lien Izly copié : appuie longuement sur le lien du SMS, puis « Copier ».');
+      return;
+    }
+    setLink(found);
+    activate(found);
   }
 
   function back() {
@@ -328,9 +375,21 @@ function ConnectForm({
             </HelperText>
           )}
         </View>
-        <Button mode="contained" icon="link-variant" loading={busy} disabled={!link.trim() || busy} onPress={activate}>
-          Connecter
-        </Button>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Button mode="contained" icon="content-paste" disabled={busy} style={{ flex: 1 }} onPress={paste}>
+            Coller
+          </Button>
+          <Button
+            mode="contained-tonal"
+            icon="link-variant"
+            loading={busy}
+            disabled={!link.trim() || busy}
+            style={{ flex: 1 }}
+            onPress={() => activate()}
+          >
+            Connecter
+          </Button>
+        </View>
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
           <Button compact disabled={busy} onPress={sendLink}>
             Renvoyer le lien
@@ -338,6 +397,18 @@ function ConnectForm({
           <Button compact disabled={busy} onPress={back}>
             Modifier
           </Button>
+          {onCancel && (
+            <Button
+              compact
+              disabled={busy}
+              onPress={() => {
+                haptics('light');
+                onCancel();
+              }}
+            >
+              Annuler
+            </Button>
+          )}
         </View>
       </Card>
     );

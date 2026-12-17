@@ -4,7 +4,6 @@ import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Button, HelperText, Icon, Searchbar, SegmentedButtons, Switch, Text, TextInput } from 'react-native-paper';
 
-import { Banner } from '@/src/components/ui/Banner';
 import { Card } from '@/src/components/ui/Card';
 import { EmptyState } from '@/src/components/ui/EmptyState';
 import { IconBadge } from '@/src/components/ui/IconBadge';
@@ -20,7 +19,7 @@ import type { AdeProgram } from '@/src/types';
 import { useAppTheme } from '@/src/theme';
 import { haptics } from '@/src/utils/haptics';
 
-type Mode = 'student' | 'program';
+type Mode = 'account' | 'student' | 'program';
 
 const SEARCH_DELAY_MS = 300;
 const STUDENT_ID = /^\d{5,12}$/;
@@ -31,7 +30,9 @@ export default function EdtConfigScreen() {
   const unica = useUnica();
   // connecté au compte unica : l'edt suit le compte
   const locked = isEdtLocked(unica);
-  const [mode, setMode] = useState<Mode>(adeid?.endsWith(PROGRAM_SUFFIX) ? 'program' : 'student');
+  const [mode, setMode] = useState<Mode>(
+    !adeid ? 'account' : adeid.endsWith(PROGRAM_SUFFIX) ? 'program' : 'student',
+  );
 
   // la modale du compte remplace celle-ci
   function openAccount() {
@@ -50,43 +51,26 @@ export default function EdtConfigScreen() {
     <Screen modal title="Emploi du temps" subtitle="Choisis l'EDT affiché dans l'app">
       {adeid && <CurrentEdt adeid={adeid} />}
 
-      {!locked && (
-        <Banner
-          icon="account-arrow-right-outline"
-          text="Connecte-toi à ton compte UniCA pour récupérer plus facilement tes informations."
-          action={{ label: 'Connexion', onPress: openAccount }}
-        />
+      <SegmentedButtons
+        value={locked ? 'account' : mode}
+        onValueChange={(value) => {
+          haptics('selection');
+          setMode(value as Mode);
+        }}
+        buttons={[
+          { value: 'account', label: 'UniCA', icon: 'school', disabled: locked },
+          { value: 'student', label: 'Individuel', icon: 'account', disabled: locked },
+          { value: 'program', label: 'Cursus', icon: 'account-group', disabled: locked },
+        ]}
+      />
+
+      {locked || mode === 'account' ? (
+        <AccountCard locked={locked} onPress={openAccount} />
+      ) : mode === 'student' ? (
+        <StudentForm onSave={save} />
+      ) : (
+        <ProgramSearch onSelect={save} />
       )}
-
-      {locked && (
-        <Banner
-          icon="lock-outline"
-          text="Ton EDT suit ton compte UniCA : déconnecte-toi de ton compte pour le modifier."
-          action={{ label: 'Compte', onPress: openAccount }}
-        />
-      )}
-
-      {/* grisé et inactif tant que le compte est connecté */}
-      <View
-        pointerEvents={locked ? 'none' : 'auto'}
-        accessibilityElementsHidden={locked}
-        importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}
-        style={{ gap: 24, opacity: locked ? 0.38 : 1 }}
-      >
-        <SegmentedButtons
-          value={mode}
-          onValueChange={(value) => {
-            haptics('selection');
-            setMode(value as Mode);
-          }}
-          buttons={[
-            { value: 'student', label: 'Individuel', icon: 'account', disabled: locked },
-            { value: 'program', label: 'Cursus', icon: 'account-group', disabled: locked },
-          ]}
-        />
-
-        {mode === 'student' ? <StudentForm onSave={save} /> : <ProgramSearch onSelect={save} />}
-      </View>
 
       <ProjectPicker />
       <HolidaysToggle />
@@ -111,6 +95,27 @@ function CurrentEdt({ adeid }: { adeid: string }) {
           </Text>
         </View>
       </View>
+    </Card>
+  );
+}
+
+// connexion au compte unica, ou rappel quand l'edt suit déjà le compte
+function AccountCard({ locked, onPress }: { locked: boolean; onPress: () => void }) {
+  const theme = useAppTheme();
+
+  return (
+    <Card>
+      <Button mode="contained" icon={locked ? 'account-cog' : 'login'} onPress={onPress}>
+        {locked ? 'Gérer mon compte' : 'Se connecter à UniCA'}
+      </Button>
+      <Hint
+        text={
+          locked
+            ? 'Ton EDT suit ton compte UniCA : déconnecte-toi de ton compte pour le modifier.'
+            : 'Ton EDT est récupéré automatiquement depuis ton compte UniCA.'
+        }
+        color={theme.colors.onSurfaceVariant}
+      />
     </Card>
   );
 }

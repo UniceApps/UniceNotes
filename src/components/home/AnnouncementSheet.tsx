@@ -57,7 +57,8 @@ export function AnnouncementSheet() {
   const close = () => sheetRef.current?.dismiss();
 
   return (
-    <Sheet sheetRef={sheetRef} onClose={() => setQueue((items) => items.slice(1))}>
+    // ouverte au lancement : ne ferme pas une alerte déjà affichée (sms izly)
+    <Sheet sheetRef={sheetRef} stack onClose={() => setQueue((items) => items.slice(1))}>
       {current?.kind === 'alert' && (
         <SheetContent icon="bullhorn-outline" title={current.title} text={current.message}>
           <Button mode="contained" icon="check" onPress={close}>

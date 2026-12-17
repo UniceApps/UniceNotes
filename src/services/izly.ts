@@ -45,11 +45,17 @@ export interface IzlyOperation {
 export class IzlyError extends Error {
   // la session n'est plus valable : il faut se reconnecter
   readonly expired: boolean;
+  // panne passagère (réseau, serveur) : on pourra réessayer sans risque
+  readonly transient: boolean;
+  // code d'erreur renvoyé par izly
+  readonly code: number | null;
 
-  constructor(message: string, expired = false) {
+  constructor(message: string, expired = false, transient = false, code: number | null = null) {
     super(message);
     this.name = 'IzlyError';
     this.expired = expired;
+    this.transient = transient;
+    this.code = code;
   }
 }
 
@@ -144,7 +150,7 @@ async function soapLogon(properties: string): Promise<XmlNode> {
   try {
     response = await fetch(SOAP_URL, { method: 'POST', headers: SOAP_HEADERS, body });
   } catch {
-    throw new IzlyError('Izly ne répond pas, vérifie ta connexion.');
+    throw new IzlyError('Izly ne répond pas, vérifie ta connexion.', false, true);
   }
   const content = await response.text();
   const result = /<LogonResult>([\s\S]*?)<\/LogonResult>/.exec(content)?.[1];
@@ -178,9 +184,14 @@ export async function izlyLogin(login: string, password: string): Promise<void> 
   if (!text(child(result, 'UserData'), 'UID')) throw new IzlyError("Izly n'a pas envoyé de lien d'activation.");
 }
 
+// premier lien d'un texte collé (sms entier ou lien seul)
+export function findIzlyLink(input: string): string | null {
+  return /(?:izly:\/\/|https?:\/\/)[^\s"'<>]+/i.exec(input)?.[0] ?? null;
+}
+
 // le lien du sms redirige vers izly://…/{utilisateur}/{code d'activation}
 async function resolveActivationUrl(input: string): Promise<string> {
-  let url = /(?:izly:\/\/|https?:\/\/)[^\s"'<>]+/i.exec(input)?.[0];
+  let url = findIzlyLink(input);
   if (!url) throw new IzlyError("Aucun lien trouvé : colle le lien reçu d'Izly.");
   for (let hop = 0; hop < 5 && /^https?:/i.test(url); hop++) {
     try {
@@ -269,20 +280,20 @@ async function rest(url: string, init: RequestInit): Promise<Record<string, unkn
   try {
     response = await fetch(REST_URL + url, init);
   } catch {
-    throw new IzlyError('Izly ne répond pas, vérifie ta connexion.');
+    throw new IzlyError('Izly ne répond pas, vérifie ta connexion.', false, true);
   }
   let json: Record<string, unknown>;
   try {
     json = await response.json();
   } catch {
-    throw new IzlyError(`Réponse inattendue d'Izly (${response.status}).`);
+    throw new IzlyError(`Réponse inattendue d'Izly (${response.status}).`, false, response.status >= 500);
   }
   const code = typeof json.Code === 'number' ? json.Code : null;
   if ((code !== null && code !== 0) || 'ErrorMessage' in json) {
     // 140, 570 : session à renouveler ; 571 : une autre app s'est connectée au compte
-    if (code === 571) throw new IzlyError('Ton compte Izly a été connecté sur un autre appareil.', true);
-    if (code === 140 || code === 570) throw new IzlyError('Session Izly expirée.', true);
-    throw new IzlyError(`${String(json.ErrorMessage ?? 'Erreur Izly')} (${code ?? '?'})`);
+    if (code === 571) throw new IzlyError('Ton compte Izly a été connecté sur un autre appareil.', true, false, code);
+    if (code === 140 || code === 570) throw new IzlyError('Session Izly expirée.', true, false, code);
+    throw new IzlyError(`${String(json.ErrorMessage ?? 'Erreur Izly')} (${code ?? '?'})`, false, false, code);
   }
   return json;
 }
@@ -291,6 +302,7 @@ const object = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
 
 // nouvelle session à partir du code secret et d'un code à usage unique, qui consomme session.counter
+// tout refus compte comme une déconnexion : réessayer fait envoyer un sms de validation par izly
 export async function izlyRefresh(session: IzlySession): Promise<IzlySession> {
   const json = await rest('LogonLight', {
     method: 'POST',
@@ -300,6 +312,10 @@ export async function izlyRefresh(session: IzlySession): Promise<IzlySession> {
       passOTP: session.password + otp(session),
       password: session.password,
     },
+  }).catch((error) => {
+    if (!(error instanceof IzlyError) || error.transient || error.expired) throw error;
+    console.warn('[izly] LogonLight refusé', error.message);
+    throw new IzlyError('Izly a fermé la session, reconnecte-toi.', true);
   });
   const result = object(object(json.LogonLightResult).Result);
   const tokens = object(result.Tokens);

@@ -14,11 +14,13 @@ import { useAppTheme } from '@/src/theme';
 interface SheetProps {
   sheetRef: RefObject<BottomSheetModal | null>;
   onClose?: () => void;
+  // push : s'empile sur la feuille ouverte, qui revient ensuite (au lieu de la fermer)
+  stack?: boolean;
   children: ReactNode;
 }
 
 // feuille flottante modale, ouverte avec sheetRef.current.present()
-export function Sheet({ sheetRef, onClose, children }: SheetProps) {
+export function Sheet({ sheetRef, onClose, stack, children }: SheetProps) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   // iOS : l'inset d'un onglet inclut la barre, que la feuille recouvre
@@ -34,6 +36,7 @@ export function Sheet({ sheetRef, onClose, children }: SheetProps) {
   return (
     <BottomSheetModal
       ref={sheetRef}
+      stackBehavior={stack ? 'push' : 'replace'}
       enableDynamicSizing
       enablePanDownToClose
       detached

@@ -34,6 +34,12 @@ export const SERVERS: Server[] = [
     icon: 'account-key-outline',
     url: 'https://login.univ-cotedazur.fr',
   },
+  {
+    name: 'SoWeSign',
+    description: 'Émargement',
+    icon: 'signature-freehand',
+    url: 'https://app.sowesign.com',
+  }
 ];
 
 // temps de réponse en ms, null si le serveur ne répond pas

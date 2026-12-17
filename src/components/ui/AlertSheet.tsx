@@ -24,6 +24,8 @@ export interface AlertOptions {
   content?: ReactNode;
   // un seul bouton OK par défaut
   buttons?: AlertButton[];
+  // alerte spontanée (pas après un appui) : s'empile sur une feuille déjà ouverte sans la fermer
+  stack?: boolean;
 }
 
 // hôtes montés, le dernier (modale ouverte) affiche l'alerte
@@ -76,7 +78,7 @@ export function AlertHost() {
   const destructive = actions.some((button) => button.style === 'destructive');
 
   return (
-    <Sheet sheetRef={sheetRef} onClose={closed}>
+    <Sheet sheetRef={sheetRef} onClose={closed} stack={alert?.stack}>
       {alert && (
         <SheetContent
           icon={alert.icon ?? (destructive ? 'alert-outline' : 'information-outline')}

@@ -54,6 +54,8 @@ export interface SetupInvite {
   badge: ReactNode;
   title: string;
   text: string;
+  // error : un service connecté demande une reconnexion
+  tone?: 'error';
   onOpen: () => void;
   onDismiss: () => void;
 }
@@ -141,13 +143,14 @@ export function SetupCarousel({ invites }: { invites: SetupInvite[] }) {
 
 function InviteCard({ invite, width }: { invite: SetupInvite; width: number }) {
   const theme = useAppTheme();
-  const color = theme.colors.onSecondaryContainer;
+  const error = invite.tone === 'error';
+  const color = error ? theme.colors.onErrorContainer : theme.colors.onSecondaryContainer;
 
   return (
     <PressableScale
       accessibilityRole="button"
       accessibilityLabel={`${invite.title}. ${invite.text}`}
-      accessibilityHint="Ouvre la configuration"
+      accessibilityHint={error ? 'Ouvre la reconnexion' : 'Ouvre la configuration'}
       style={{
         width,
         flexDirection: 'row',
@@ -157,7 +160,7 @@ function InviteCard({ invite, width }: { invite: SetupInvite; width: number }) {
         paddingLeft: 16,
         paddingRight: 4,
         borderRadius: 24,
-        backgroundColor: theme.colors.secondaryContainer,
+        backgroundColor: error ? theme.colors.errorContainer : theme.colors.secondaryContainer,
       }}
       onPress={() => {
         haptics('light');

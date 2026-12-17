@@ -11,7 +11,9 @@ import { HeaderButton } from '@/src/components/ui/ScreenHeader';
 import { SectionTitle } from '@/src/components/ui/SectionTitle';
 import { Tile, TileGrid } from '@/src/components/ui/Tile';
 import { ENT_APPS, type EntApp } from '@/src/constants/ent';
+import { useOnline } from '@/src/hooks/useOnline';
 import { MAX_PINNED_APPS, togglePinnedApp, usePinnedApps } from '@/src/hooks/usePinnedApps';
+import { useServiceStatuses } from '@/src/hooks/useServiceStatus';
 import { useAppTheme } from '@/src/theme';
 import { openEntApp } from '@/src/utils/browser';
 import { haptics } from '@/src/utils/haptics';
@@ -22,6 +24,8 @@ export default function EntScreen() {
   const navigation = useNavigation();
   const router = useRouter();
   const pinned = usePinnedApps();
+  const online = useOnline();
+  const statuses = useServiceStatuses();
   // épingles modifiables seulement en mode modification, pour éviter les appuis par erreur
   const [editing, setEditing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -97,12 +101,13 @@ export default function EntScreen() {
         <TileGrid>
           {ENT_APPS.map((app) => {
             const isPinned = pinned.includes(app.id);
+            const status = statuses[app.id] ?? null;
             return (
               <Tile
                 key={app.id}
                 label={app.label}
                 subtitle={app.subtitle}
-                badge={<EntAppIcon app={app} />}
+                badge={<EntAppIcon app={app} statusBackground={c.elevation.level2} />}
                 aside={
                   editing ? (
                     <Icon
@@ -120,8 +125,14 @@ export default function EntScreen() {
                     : "Appui long pour modifier l'accès rapide"
                 }
                 // la bordure ne décale pas le contenu : 14 + 2 = le padding de 16 d'une tuile
-                style={{ padding: 14, borderWidth: 2, borderColor: isPinned ? c.primary : 'transparent' }}
-                onPress={() => (editing ? togglePin(app) : openEntApp(app.id))}
+                // grisé hors ligne : données en cache seulement, le qr izly reste utilisable
+                style={{
+                  padding: 14,
+                  borderWidth: 2,
+                  borderColor: isPinned ? c.primary : 'transparent',
+                  opacity: status === 'offline' ? 0.5 : 1,
+                }}
+                onPress={() => (editing ? togglePin(app) : openEntApp(app.id, undefined, !online && !status))}
                 onLongPress={startEditing}
               />
             );

@@ -11,7 +11,9 @@ import { PressableScale } from '@/src/components/ui/PressableScale';
 import { ENT_APPS, getEntApp, type EntApp } from '@/src/constants/ent';
 import { useSettings } from '@/src/context/SettingsContext';
 import { syncIzlyIfStale, useIzly } from '@/src/hooks/useIzly';
+import { useOnline } from '@/src/hooks/useOnline';
 import { togglePinnedApp, usePinnedApps } from '@/src/hooks/usePinnedApps';
+import { useServiceStatuses } from '@/src/hooks/useServiceStatus';
 import { useUnica } from '@/src/hooks/useUnica';
 import { getToneColors, useAppTheme, type Tone } from '@/src/theme';
 import { openEntApp } from '@/src/utils/browser';
@@ -25,13 +27,15 @@ interface ShortcutProps {
   subtitle: string;
   // conteneur coloré pour un chiffre à voir en premier
   tone?: Tone;
+  // service intégré hors ligne : grisé, ses données en cache restent consultables
+  dimmed?: boolean;
   accessibilityHint?: string;
   onPress: () => void;
   onLongPress?: () => void;
 }
 
 // raccourci compact, deux par ligne : l'info utile en titre
-function Shortcut({ badge, title, subtitle, tone, accessibilityHint, onPress, onLongPress }: ShortcutProps) {
+function Shortcut({ badge, title, subtitle, tone, dimmed, accessibilityHint, onPress, onLongPress }: ShortcutProps) {
   const theme = useAppTheme();
   const colors = tone ? getToneColors(theme, tone) : null;
   const color = colors?.onContainer ?? theme.colors.onSurface;
@@ -50,6 +54,7 @@ function Shortcut({ badge, title, subtitle, tone, accessibilityHint, onPress, on
         padding: 12,
         borderRadius: 20,
         backgroundColor: colors?.container ?? theme.colors.elevation.level2,
+        opacity: dimmed ? 0.5 : 1,
       }}
       onPress={onPress}
       onLongPress={onLongPress}
@@ -82,9 +87,12 @@ interface QuickAccessProps {
 // moyenne, solde izly, apps épinglées puis le reste de l'ENT
 export function QuickAccess({ lunch, onOpenGrades, onPay, onOpenEnt }: QuickAccessProps) {
   const theme = useAppTheme();
+  const tile = theme.colors.elevation.level2;
   const { izlyHome, roomsTab } = useSettings();
   const unica = useUnica();
   const izly = useIzly();
+  const online = useOnline();
+  const statuses = useServiceStatuses();
   const pinnedIds = usePinnedApps();
   const pronoteApp = getEntApp('pronote');
   const izlyApp = getEntApp('izly');
@@ -129,6 +137,8 @@ export function QuickAccess({ lunch, onOpenGrades, onPay, onOpenEnt }: QuickAcce
   if (unica.grades) {
     const value = formatAverage(unica.grades.average);
     average = { title: unica.grades.average !== null ? `${value} /20` : value, subtitle: 'Moyenne' };
+  } else if (!online) {
+    average = { title: 'Notes', subtitle: 'Hors ligne' };
   } else if (unica.error) {
     average = {
       title: 'Notes',
@@ -140,8 +150,18 @@ export function QuickAccess({ lunch, onOpenGrades, onPay, onOpenEnt }: QuickAcce
     withIzly && izly.session
       ? {
           title: izly.balance ? formatEuros(izly.balance.value) : 'Izly',
-          subtitle: izly.expired ? 'Reconnecte-toi' : izly.syncing ? 'Mise à jour…' : lunch ? 'Payer' : 'Solde Izly',
+          // le qr code se signe sur l'appareil : payer reste possible hors ligne
+          subtitle: izly.expired
+            ? 'Reconnecte-toi'
+            : lunch
+              ? 'Payer'
+              : !online
+                ? 'Hors ligne'
+                : izly.syncing
+                  ? 'Mise à jour…'
+                  : 'Solde Izly',
           tone: lunch && !izly.expired ? 'tertiary' : undefined,
+          dimmed: statuses.izly === 'offline',
           accessibilityHint: 'Affiche le QR code de paiement Izly',
           onPress: onPay,
         }
@@ -151,8 +171,11 @@ export function QuickAccess({ lunch, onOpenGrades, onPay, onOpenEnt }: QuickAcce
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
       {withAverage && pronoteApp && (
         <Shortcut
-          badge={<EntAppIcon app={pronoteApp} size={BADGE} />}
+          badge={
+            <EntAppIcon app={pronoteApp} size={BADGE} statusBackground={getToneColors(theme, 'primary').container} />
+          }
           tone="primary"
+          dimmed={statuses.pronote === 'offline'}
           title={average.title}
           subtitle={average.subtitle}
           accessibilityHint="Ouvre tes notes"
@@ -160,16 +183,28 @@ export function QuickAccess({ lunch, onOpenGrades, onPay, onOpenEnt }: QuickAcce
         />
       )}
 
-      {izlyShortcut && izlyApp && <Shortcut badge={<EntAppIcon app={izlyApp} size={BADGE} />} {...izlyShortcut} />}
+      {izlyShortcut && izlyApp && (
+        <Shortcut
+          badge={
+            <EntAppIcon
+              app={izlyApp}
+              size={BADGE}
+              statusBackground={izlyShortcut.tone ? getToneColors(theme, izlyShortcut.tone).container : tile}
+            />
+          }
+          {...izlyShortcut}
+        />
+      )}
 
       {pinned.map((app) => (
         <Shortcut
           key={app.id}
-          badge={<EntAppIcon app={app} size={BADGE} />}
+          badge={<EntAppIcon app={app} size={BADGE} statusBackground={tile} />}
           title={app.label}
           subtitle={app.subtitle}
           accessibilityHint="Appui long pour le retirer de l'accès rapide"
-          onPress={() => openEntApp(app.id, 'home')}
+          dimmed={statuses[app.id] === 'offline'}
+          onPress={() => openEntApp(app.id, 'home', !online && !statuses[app.id])}
           onLongPress={() => confirmUnpin(app)}
         />
       ))}

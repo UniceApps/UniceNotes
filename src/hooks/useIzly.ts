@@ -25,8 +25,11 @@ export interface IzlyState {
   syncing: boolean;
   syncedAt: number | null;
   error: string | null;
-  // izly a refusé la session : reconnexion nécessaire
+  // izly a refusé la session (souvent après une connexion dans l'app officielle) : reconnexion nécessaire
+  // gardé d'un lancement à l'autre, plus aucune requête jusqu'à la reconnexion
   expired: boolean;
+  // ms : izly a refusé le renouvellement, ce qui envoie un lien de connexion par sms
+  linkSentAt: number | null;
 }
 
 // au-delà, la carte de l'accueil met le solde à jour
@@ -41,6 +44,7 @@ const INITIAL: IzlyState = {
   syncedAt: null,
   error: null,
   expired: false,
+  linkSentAt: null,
 };
 
 // partagé hors de React : l'accueil, l'écran izly et la feuille de paiement le lisent
@@ -58,9 +62,11 @@ function emit(patch: Partial<IzlyState>): void {
 
 // écritures enchaînées : le compteur enregistré est toujours le dernier
 function persist(): void {
-  const { session, balance } = state;
+  const { session, balance, expired, linkSentAt } = state;
   const write = () =>
-    session ? secureStorage.set('izly', JSON.stringify({ session, balance })) : secureStorage.remove('izly');
+    session
+      ? secureStorage.set('izly', JSON.stringify({ session, balance, expired, linkSentAt }))
+      : secureStorage.remove('izly');
   writing = writing.then(write).catch(console.warn);
 }
 
@@ -69,11 +75,18 @@ function commit(patch: Partial<IzlyState>): void {
   persist();
 }
 
-function parse(raw: string | null): { session: IzlySession; balance: IzlyBalance | null } | null {
+type Saved = Pick<IzlyState, 'balance' | 'expired' | 'linkSentAt'> & { session: IzlySession };
+
+function parse(raw: string | null): Saved | null {
   try {
     const value = JSON.parse(raw ?? 'null');
     if (!value?.session?.identifier || typeof value.session.counter !== 'number') return null;
-    return { session: value.session, balance: value.balance ?? null };
+    return {
+      session: value.session,
+      balance: value.balance ?? null,
+      expired: value.expired === true,
+      linkSentAt: typeof value.linkSentAt === 'number' ? value.linkSentAt : null,
+    };
   } catch {
     return null;
   }
@@ -84,7 +97,13 @@ function load(): Promise<void> {
     .get('izly')
     .then((raw) => {
       const saved = parse(raw);
-      emit({ loaded: true, session: saved?.session ?? null, balance: saved?.balance ?? null });
+      emit({
+        loaded: true,
+        session: saved?.session ?? null,
+        balance: saved?.balance ?? null,
+        expired: saved?.expired ?? false,
+        linkSentAt: saved?.linkSentAt ?? null,
+      });
     })
     .catch(() => emit({ loaded: true }));
   return loading;
@@ -109,7 +128,10 @@ function reserve(): IzlySession {
 }
 
 async function renew(): Promise<void> {
-  const next = await izlyRefresh(reserve());
+  const next = await izlyRefresh(reserve()).catch((error) => {
+    if (error instanceof IzlyError && error.expired) emit({ linkSentAt: Date.now() });
+    throw error;
+  });
   // seuls les jetons changent : un qr code a pu avancer le compteur entre-temps
   if (!state.session) return;
   commit({
@@ -139,10 +161,14 @@ async function fetchAccount(withOperations: boolean): Promise<void> {
 const message = (error: unknown) =>
   error instanceof IzlyError ? error.message : 'Izly ne répond pas, vérifie ta connexion.';
 
+// 571 : l'app officielle a repris le compte, renouveler ne ferait qu'envoyer un sms
+const takenOver = (error: unknown) => error instanceof IzlyError && error.expired && error.code === 571;
+
 // solde et opérations ; la session est renouvelée au premier appel puis si izly la refuse
 export async function syncIzly(withOperations = false): Promise<void> {
   await load();
-  if (!state.session || state.syncing) return;
+  // déconnecté : rien avant une reconnexion volontaire, sinon izly renvoie des sms en boucle
+  if (!state.session || state.syncing || state.expired) return;
   emit({ syncing: true });
   try {
     const renewed = !refreshed;
@@ -150,12 +176,15 @@ export async function syncIzly(withOperations = false): Promise<void> {
     try {
       await fetchAccount(withOperations);
     } catch (error) {
-      if (renewed || !(error instanceof IzlyError && error.expired)) throw error;
+      if (renewed || takenOver(error) || !(error instanceof IzlyError && error.expired)) throw error;
       await renew();
       await fetchAccount(withOperations);
     }
   } catch (error) {
-    emit({ error: message(error), expired: error instanceof IzlyError && error.expired });
+    if (error instanceof IzlyError && error.expired) {
+      refreshed = false;
+      commit({ error: message(error), expired: true });
+    } else emit({ error: message(error) });
   } finally {
     emit({ syncing: false });
   }
@@ -175,7 +204,7 @@ export function requestIzlyLink(login: string, password: string): Promise<void> 
 export async function activateIzly(link: string, login: string, password: string): Promise<void> {
   const { session, balance } = await izlyActivate(link, login, password);
   refreshed = true;
-  commit({ session, balance, operations: null, syncedAt: null, error: null, expired: false });
+  commit({ session, balance, operations: null, syncedAt: null, error: null, expired: false, linkSentAt: null });
   syncIzly(true);
 }
 

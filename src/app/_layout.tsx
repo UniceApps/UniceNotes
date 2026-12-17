@@ -12,6 +12,7 @@ import { Provider as PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { DeepLinkHandler } from '@/src/components/DeepLinkHandler';
+import { IzlyLinkPrompt } from '@/src/components/izly/IzlyLinkPrompt';
 import { AlertHost } from '@/src/components/ui/AlertSheet';
 import { CalendarProvider } from '@/src/context/CalendarContext';
 import { loadSettings, SettingsProvider, type Settings } from '@/src/context/SettingsContext';
@@ -69,6 +70,7 @@ export default function RootLayout() {
                 <BottomSheetModalProvider>
                   <DeepLinkHandler />
                   <AlertHost />
+                  <IzlyLinkPrompt />
                   <Stack screenOptions={{ headerShown: false }}>
                     <Stack.Screen name="index" />
                     <Stack.Screen name="oobe" options={{ gestureEnabled: false }} />
