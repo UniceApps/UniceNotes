@@ -1,6 +1,7 @@
 // compte unica : attributs du cas, affichés sur sa page « connexion réussie » quand aucun service n'est demandé
 
-export const CAS_PROFILE_URL = 'https://login.univ-cotedazur.fr/login';
+export const CAS_ORIGIN = 'https://login.univ-cotedazur.fr';
+export const CAS_PROFILE_URL = `${CAS_ORIGIN}/login`;
 
 export interface UnicaProfile {
   // identifiant de connexion au cas (supannAliasLogin)
@@ -17,13 +18,14 @@ export interface UnicaProfile {
   validUntil: string | null;
 }
 
-// lit les attributs de la page de succès du cas, jamais le formulaire de connexion ;
-// signale aussi une page sans formulaire qui refuse l'accès au service (compte hors polytech)
+// lit les attributs de la page de succès du cas et signale une page qui refuse le service (compte hors polytech) ;
+// sur la page du mot de passe, le script s'arrête avant de lire quoi que ce soit
 export const CAS_PAGE_SCRIPT = `(function () {
   if (window.__unicenotes) return;
   window.__unicenotes = true;
+  if (document.querySelector('input[type=password]')) return;
   function post(message) { window.ReactNativeWebView.postMessage(JSON.stringify(message)); }
-  var form = !!document.querySelector('input[type=password], input[type=text], input[type=email], input[type=number], input[type=tel]');
+  var form = !!document.querySelector('input[type=text], input[type=email], input[type=number], input[type=tel]');
   var text = (document.body && document.body.innerText) || '';
   post({ type: 'cas-page', url: location.href, denied: !form && /autoris|refus|interdit|denied/i.test(text) });
   var rows = [];

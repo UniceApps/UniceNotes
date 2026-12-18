@@ -46,6 +46,7 @@ app-example
 # generated native folders (modules/ holds the local native modules: keep it)
 /ios
 /android
+/modules/*/android/build/
 
 # design-sync (claude.ai/design)
 .ds-sync/

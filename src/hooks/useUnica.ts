@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
+import { clearWebData } from '@/modules/web-data';
 import {
   fetchGrades,
   loginWithCas,
@@ -187,6 +188,8 @@ export async function signOutUnica(): Promise<void> {
     secureStorage.remove('unica'),
     storage.remove('pronoteUnavailable').catch(() => {}),
     storage.remove('pronotePeriod').catch(() => {}),
+    // sinon la page du cas reconnecte sans mot de passe
+    clearWebData(),
   ]);
 }
 

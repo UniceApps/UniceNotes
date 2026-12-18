@@ -20,12 +20,15 @@ import { loadExams } from '@/src/hooks/useExams';
 import { loadPinnedApps } from '@/src/hooks/usePinnedApps';
 import { loadUnicaAccount } from '@/src/hooks/useUnica';
 import { getNavigationTheme, loadThemePreference, useAppTheme } from '@/src/theme';
+import { prepareSecureStorage } from '@/src/utils/storage';
 
 // l'écran de lancement natif reste affiché pendant le chargement
 SplashScreen.preventAutoHideAsync();
 SplashScreen.setOptions({ fade: true });
 
 async function prepare(): Promise<Settings> {
+  // avant toute lecture du trousseau
+  await prepareSecureStorage().catch(console.warn);
   const [settings] = await Promise.all([
     loadSettings(),
     loadThemePreference(),

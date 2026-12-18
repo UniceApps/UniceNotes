@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Linking, Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { BottomSheetModalProvider, type BottomSheetModal } from '@gorhom/bottom-sheet';
 import { useRouter } from 'expo-router';
@@ -17,9 +17,9 @@ import { useSettings } from '@/src/context/SettingsContext';
 import { signInUnica } from '@/src/hooks/useUnica';
 import { PROGRAM_SUFFIX } from '@/src/services/edt';
 import { CAS_START_URL, CAS_WEB_URL, isCasTicketUrl, note, PronoteError } from '@/src/services/pronote';
-import { CAS_PAGE_SCRIPT, CAS_PROFILE_URL, parseCasProfile, type UnicaProfile } from '@/src/services/unica';
+import { CAS_ORIGIN, CAS_PAGE_SCRIPT, CAS_PROFILE_URL, parseCasProfile, type UnicaProfile } from '@/src/services/unica';
 import { useAppTheme } from '@/src/theme';
-import { isWebViewUrl } from '@/src/utils/browser';
+import { shouldLoadInWebView } from '@/src/utils/browser';
 import { haptics } from '@/src/utils/haptics';
 
 // page du cas trop lente : la connexion continue sans
@@ -155,23 +155,24 @@ export default function UnicaLoginScreen() {
       else finish(url);
       return false;
     }
-    if (isWebViewUrl(url)) return true;
-    if (isTopFrame !== false) Linking.openURL(url).catch(() => {});
-    return false;
+    return shouldLoadInWebView(url, isTopFrame, true);
   }
 
   function onMessage(event: WebViewMessageEvent) {
+    // origine donnée par la webview (adresse complète sur ios), pas par la page
+    if (!`${event.nativeEvent.url}/`.startsWith(`${CAS_ORIGIN}/`)) return;
     try {
       const message = JSON.parse(event.nativeEvent.data);
-      if (message?.type === 'cas-profile' && String(message.url).startsWith(CAS_PROFILE_URL)) {
+      const url = String(message?.url);
+      if (message?.type === 'cas-profile' && url.startsWith(CAS_PROFILE_URL)) {
         onProfile.current?.(parseCasProfile(message.rows));
       }
       // connecté au cas mais pronotecampus refusé : le compte et l'edt sans les notes
       if (
         message?.type === 'cas-page' &&
         message.denied &&
-        String(message.url).startsWith(CAS_PROFILE_URL) &&
-        /[?&]service=/.test(String(message.url)) &&
+        url.startsWith(CAS_PROFILE_URL) &&
+        /[?&]service=/.test(url) &&
         !started.current
       ) {
         note('cas : accès au service pronotecampus refusé');

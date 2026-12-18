@@ -66,3 +66,11 @@ export async function openEntApp(id: string, from?: 'home', outside = false): Pr
 export function isWebViewUrl(url: string): boolean {
   return /^(https?|about|data|blob|javascript):/i.test(url);
 }
+
+// data: et javascript: seulement en iframe, une page entière pourrait imiter un site ; httpsOnly pour la page du cas
+export function shouldLoadInWebView(url: string, isTopFrame: boolean | undefined, httpsOnly = false): boolean {
+  if (isTopFrame === false) return isWebViewUrl(url);
+  if (httpsOnly ? /^(https:|about:blank$)/i.test(url) : /^(https?|about|blob):/i.test(url)) return true;
+  if (!isWebViewUrl(url)) Linking.openURL(url).catch(() => {});
+  return false;
+}

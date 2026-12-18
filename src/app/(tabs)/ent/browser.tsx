@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, Linking, Platform, View } from 'react-native';
+import { BackHandler, Platform, View } from 'react-native';
 
 import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { IconButton, ProgressBar, Text } from 'react-native-paper';
@@ -13,7 +13,7 @@ import { HeaderButton } from '@/src/components/ui/ScreenHeader';
 import { getEntApp, type EntApp } from '@/src/constants/ent';
 import { useTabBarInset } from '@/src/hooks/useTabBarInset';
 import { useAppTheme } from '@/src/theme';
-import { isWebViewUrl } from '@/src/utils/browser';
+import { isWebViewUrl, shouldLoadInWebView } from '@/src/utils/browser';
 import { haptics } from '@/src/utils/haptics';
 
 // navigateur de l'onglet ENT
@@ -74,9 +74,7 @@ function Browser({ app, fromHome, onClose }: { app: EntApp; fromHome: boolean; o
 
   // mailto:, tel:, Teams… confiés au système, jamais depuis une iframe
   function shouldStartLoad({ url, isTopFrame }: ShouldStartLoadRequest): boolean {
-    if (isWebViewUrl(url)) return true;
-    if (isTopFrame !== false) Linking.openURL(url).catch(() => {});
-    return false;
+    return shouldLoadInWebView(url, isTopFrame);
   }
 
   function tap(action: () => void) {

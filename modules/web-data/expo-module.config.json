@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["WebDataModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.webdata.WebDataModule"]
+  }
+}

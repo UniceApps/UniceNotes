@@ -9,7 +9,7 @@ All keys are listed in `src/utils/storage.ts`.
   <img src="https://docs.expo.dev/static/images/packages/expo-secure-store.png" alt="SecureStore" width="50"/>
 </p>
 
-Encrypted storage backed by the iOS Keychain / Android Keystore.
+Encrypted storage backed by the iOS Keychain / Android Keystore. On iOS the items stay on the device (`AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`: no backup, no transfer to a new iPhone) and are wiped on the first launch after a reinstall. Signing out of UniCA also clears the cookies and storage of every WebView (CAS, ENT services).
 
 - `adeid`: ADE timetable code, either a student number or a program id ending with `-VET`
 - `pronote`: PronoteCampus account (login, single-use app token renewed at each sign-in, device id, browser id, name); the password is typed on the university CAS page and never reaches the app, and grades stay in memory only
@@ -34,6 +34,7 @@ Unencrypted key-value storage for non-sensitive preferences.
 - `notifications`: `"false"` when the exam (DS) reminders are disabled
 - `oobeCompleted`: version of the first-launch setup last completed (`OOBE_VERSION` in `src/constants/config.ts`; legacy `"true"` counts as 1); the setup runs again while it is lower
 - `roomsTab`: `true` when the free rooms tab replaces the Notes tab
+- `secureStorageVersion`: `1` once the SecureStore items were rewritten as device-only (or wiped on a fresh install); kept by "clear all data"
 - `releaseNotesVersion`: last app version whose release notes were shown
 - `adeProjectOverride`: ADE project (school year) picked manually, absent in automatic mode
 - `adeProjects`: ADE project list with its download date, reused for a week
