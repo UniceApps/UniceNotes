@@ -11,7 +11,6 @@ import { IconBadge } from '@/src/components/ui/IconBadge';
 import { ListGroup, ListItem } from '@/src/components/ui/ListGroup';
 import { Screen } from '@/src/components/ui/Screen';
 import { SectionTitle } from '@/src/components/ui/SectionTitle';
-import { formatEuros } from '@/src/components/izly/format';
 import { IS_BETA } from '@/src/constants/config';
 import { useSettings } from '@/src/context/SettingsContext';
 import { logoutIzly, useIzly } from '@/src/hooks/useIzly';
@@ -91,7 +90,6 @@ export default function UnicaScreen() {
           />
         </Card>
       )}
-      {connected && <Services pronote={unica.pronote} unavailable={unica.pronoteUnavailable} />}
       {connected && unica.profile && <EdtChoice profile={unica.profile} />}
       <IzlySection />
       {IS_BETA && <Journal />}
@@ -179,39 +177,6 @@ function AccountDetails({ profile, onSignIn, onSignOut }: AccountDetailsProps) {
   );
 }
 
-function Services({ pronote, unavailable }: { pronote: boolean; unavailable: boolean }) {
-  const router = useRouter();
-  const { roomsTab } = useSettings();
-
-  return (
-    <View>
-      <SectionTitle title="Services" />
-      <ListGroup>
-        <ListItem
-          icon="clipboard-text-outline"
-          tone="secondary"
-          title="Notes"
-          subtitle={
-            pronote
-              ? 'PronoteCampus · connecté'
-              : unavailable
-                ? 'PronoteCampus · réservé à Polytech'
-                : 'PronoteCampus · à reconnecter'
-          }
-          onPress={
-            roomsTab
-              ? undefined
-              : () => {
-                  haptics('light');
-                  router.push('/grades');
-                }
-          }
-        />
-      </ListGroup>
-    </View>
-  );
-}
-
 // hors polytech, pas de notes : les salles libres prennent leur onglet
 function TabChoice() {
   const { roomsTab, setRoomsTab } = useSettings();
@@ -244,8 +209,6 @@ function IzlySection() {
   const izly = useIzly();
   const { izlyHome, setIzlyHome } = useSettings();
   const session = izly.session;
-  const name = session ? `${session.firstName} ${session.lastName}`.trim() : '';
-  const details = [name, izly.balance ? formatEuros(izly.balance.value) : null].filter(Boolean).join(' · ');
 
   // l'écran izly est poussé : la modale se ferme d'abord
   function open() {
@@ -284,16 +247,7 @@ function IzlySection() {
       <SectionTitle title="Izly" />
       <ListGroup>
         {session ? (
-          <>
-            <ListItem
-              icon="wallet-outline"
-              tone="secondary"
-              title="Compte Izly"
-              subtitle={details || 'Connecté'}
-              onPress={open}
-            />
-            <ListItem icon="delete-outline" tone="error" title="Supprimer le compte Izly" onPress={remove} />
-          </>
+          <ListItem icon="delete-outline" tone="error" title="Supprimer le compte Izly" onPress={remove} />
         ) : (
           <ListItem
             icon="plus"

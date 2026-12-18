@@ -6,6 +6,7 @@ import { Text } from 'react-native-paper';
 
 import { openUnicaLogin } from '@/src/components/unica/UnicaConsent';
 import { EntAppIcon } from '@/src/components/ent/EntAppIcon';
+import { EmptyHome } from '@/src/components/home/EmptyHome';
 import { AnnouncementSheet } from '@/src/components/home/AnnouncementSheet';
 import { HomeHeader } from '@/src/components/home/HomeHeader';
 import { NextClassCard } from '@/src/components/home/NextClassCard';
@@ -90,6 +91,12 @@ export default function HomeScreen() {
   function openAccounts() {
     haptics('light');
     router.push('/unica');
+  }
+
+  // relance la configuration initiale, qui ramène à l'accueil une fois finie
+  function openOobe() {
+    haptics('medium');
+    router.replace('/oobe');
   }
 
   function openIzly() {
@@ -180,6 +187,10 @@ export default function HomeScreen() {
     });
   }
 
+  // aucun service : un seul appel à l'action, les alertes de reconnexion restent
+  const empty = !agenda.configured && !unica.pronote && !unica.profile && izly.loaded && !izly.session;
+  const shownInvites = empty ? invites.filter((invite) => invite.tone === 'error') : invites;
+
   const showOffline = agenda.configured && agenda.offline && agenda.classes.length > 0;
   const holiday = holidays ? formatHolidayReminder(agenda.now) : null;
   // seulement l'heure de synchro : les comptes sont dans les paramètres
@@ -233,7 +244,9 @@ export default function HomeScreen() {
       <QuickAccess lunch={lunch} onOpenGrades={openGrades} onPay={openPay} onOpenEnt={openEnt} />
 
       {/* rendu seulement s'il a du contenu : screen espace chaque enfant, même vide */}
-      {invites.length > 0 && <SetupCarousel invites={invites} />}
+      {shownInvites.length > 0 && <SetupCarousel invites={shownInvites} />}
+
+      {empty && <EmptyHome onSetup={openOobe} />}
 
       {agenda.configured && <NextClassCard agenda={agenda} onOpen={openTimetable} onSetup={editEdt} onRetry={retry} />}
 
