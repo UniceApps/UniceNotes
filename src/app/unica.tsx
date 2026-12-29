@@ -203,7 +203,7 @@ function TabChoice() {
   );
 }
 
-// compte izly, indépendant du cas, et sa tuile sur l'accueil
+// compte izly, indépendant du cas, et son widget sur l'accueil
 function IzlySection() {
   const router = useRouter();
   const izly = useIzly();
@@ -261,7 +261,7 @@ function IzlySection() {
           icon="home-outline"
           tone="tertiary"
           title="Izly sur l'accueil"
-          subtitle={session ? 'Raccourci du solde' : "Invitation à l'ajouter"}
+          subtitle={session ? 'Widget du solde' : "Invitation à l'ajouter"}
           onPress={() => toggleHome(!izlyHome)}
           right={<Switch value={izlyHome} onValueChange={toggleHome} />}
         />

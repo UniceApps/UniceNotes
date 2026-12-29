@@ -10,6 +10,7 @@ import { EmptyHome } from '@/src/components/home/EmptyHome';
 import { AnnouncementSheet } from '@/src/components/home/AnnouncementSheet';
 import { AverageCard } from '@/src/components/home/AverageCard';
 import { HomeHeader } from '@/src/components/home/HomeHeader';
+import { IzlyCard } from '@/src/components/home/IzlyCard';
 import { NextClassCard } from '@/src/components/home/NextClassCard';
 import { QuickAccess } from '@/src/components/home/QuickAccess';
 import { SetupCarousel, useDismissedSetups, type SetupInvite } from '@/src/components/home/SetupCarousel';
@@ -249,7 +250,7 @@ export default function HomeScreen() {
         />
       )}
 
-      <QuickAccess lunch={lunch} onPay={openPay} onOpenEnt={openEnt} />
+      <QuickAccess onOpenEnt={openEnt} />
 
       {/* rendu seulement s'il a du contenu : screen espace chaque enfant, même vide */}
       {shownInvites.length > 0 && <SetupCarousel invites={shownInvites} />}
@@ -257,6 +258,9 @@ export default function HomeScreen() {
       {empty && <EmptyHome onSetup={openOobe} />}
 
       {agenda.configured && <NextClassCard agenda={agenda} onOpen={openTimetable} onSetup={editEdt} onRetry={retry} />}
+
+      {/* sans compte, l'invitation est dans le carrousel */}
+      {izlyHome && izly.session && <IzlyCard now={agenda.now} lunch={lunch} onOpen={openIzly} onPay={openPay} />}
 
       {/* l'onglet notes masqué : pas de moyenne à ouvrir */}
       {unica.pronote && !roomsTab && <AverageCard onOpen={openGrades} />}

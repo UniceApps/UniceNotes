@@ -45,7 +45,7 @@ Unencrypted key-value storage for non-sensitive preferences.
 - `androidWidgetTimeline`: upcoming classes read by the Android widget
 - `averageHistory`: overall PronoteCampus average, one value per day and per grading period, recorded when the app loads the grades and kept for 90 days, drawn on the home screen, the Notes tab and the widget; removed on sign-out
 - `androidAverageWidget`: average and curve read by the Android average widget, emptied on sign-out
-- `izlyHome`: `false` when the Izly tile (QR code or invitation) is hidden from the home screen
+- `izlyHome`: `false` when the Izly widget (balance and QR code, or invitation) is hidden from the home screen
 - `izlyInviteDismissed`: `1` once the home screen's invitation to add an Izly account has been closed
 - `pronoteUnavailable`: `1` when PronoteCampus refused the UniCA account at sign-in (students outside Polytech), so the app stops inviting to connect it
 - `pronotePeriod`: PronoteCampus grading period picked manually, kept so the grades stay on it when PronoteCampus moves its current period (removed when the period no longer exists)
