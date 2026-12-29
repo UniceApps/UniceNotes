@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { RefreshControl } from 'react-native';
+import { AppState, RefreshControl } from 'react-native';
 
 import { useRouter } from 'expo-router';
 import { Text } from 'react-native-paper';
@@ -8,6 +8,7 @@ import { openUnicaLogin } from '@/src/components/unica/UnicaConsent';
 import { EntAppIcon } from '@/src/components/ent/EntAppIcon';
 import { EmptyHome } from '@/src/components/home/EmptyHome';
 import { AnnouncementSheet } from '@/src/components/home/AnnouncementSheet';
+import { AverageCard } from '@/src/components/home/AverageCard';
 import { HomeHeader } from '@/src/components/home/HomeHeader';
 import { NextClassCard } from '@/src/components/home/NextClassCard';
 import { QuickAccess } from '@/src/components/home/QuickAccess';
@@ -24,7 +25,7 @@ import { useSettings } from '@/src/context/SettingsContext';
 import { useAgenda } from '@/src/hooks/useAgenda';
 import { syncIzly, useIzly } from '@/src/hooks/useIzly';
 import { useServiceStatus } from '@/src/hooks/useServiceStatus';
-import { loadGrades, useUnica } from '@/src/hooks/useUnica';
+import { loadGrades, refreshGradesOnNewDay, useUnica } from '@/src/hooks/useUnica';
 import { useAppTheme } from '@/src/theme';
 import { formatExamReminder } from '@/src/utils/agenda';
 import { formatSyncTime } from '@/src/utils/date';
@@ -34,7 +35,7 @@ import { formatHolidayReminder } from '@/src/utils/holidays';
 export default function HomeScreen() {
   const router = useRouter();
   const theme = useAppTheme();
-  const { holidays, izlyHome } = useSettings();
+  const { holidays, izlyHome, roomsTab } = useSettings();
   const agenda = useAgenda();
   const payRef = useRef<IzlyPayHandle>(null);
   const unica = useUnica();
@@ -52,6 +53,13 @@ export default function HomeScreen() {
   useEffect(() => {
     if (unica.pronote && !unica.grades && !unica.error && !unica.loading) loadGrades();
   }, [unica.pronote, unica.grades, unica.error, unica.loading]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refreshGradesOnNewDay();
+    });
+    return () => subscription.remove();
+  }, []);
 
   function openPay() {
     payRef.current?.open();
@@ -241,7 +249,7 @@ export default function HomeScreen() {
         />
       )}
 
-      <QuickAccess lunch={lunch} onOpenGrades={openGrades} onPay={openPay} onOpenEnt={openEnt} />
+      <QuickAccess lunch={lunch} onPay={openPay} onOpenEnt={openEnt} />
 
       {/* rendu seulement s'il a du contenu : screen espace chaque enfant, même vide */}
       {shownInvites.length > 0 && <SetupCarousel invites={shownInvites} />}
@@ -249,6 +257,9 @@ export default function HomeScreen() {
       {empty && <EmptyHome onSetup={openOobe} />}
 
       {agenda.configured && <NextClassCard agenda={agenda} onOpen={openTimetable} onSetup={editEdt} onRetry={retry} />}
+
+      {/* l'onglet notes masqué : pas de moyenne à ouvrir */}
+      {unica.pronote && !roomsTab && <AverageCard onOpen={openGrades} />}
 
       {footer && (
         <Text variant="bodySmall" style={{ textAlign: 'center', color: theme.colors.onSurfaceVariant }}>

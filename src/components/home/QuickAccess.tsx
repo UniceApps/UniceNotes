@@ -4,7 +4,6 @@ import { View } from 'react-native';
 import { Text } from 'react-native-paper';
 
 import { EntAppIcon } from '@/src/components/ent/EntAppIcon';
-import { formatAverage } from '@/src/components/grades/SubjectCard';
 import { formatEuros } from '@/src/components/izly/format';
 import { showAlert } from '@/src/components/ui/AlertSheet';
 import { PressableScale } from '@/src/components/ui/PressableScale';
@@ -79,13 +78,12 @@ function Shortcut({ badge, title, subtitle, tone, dimmed, accessibilityHint, onP
 interface QuickAccessProps {
   // au déjeuner, izly propose le qr code en premier
   lunch: boolean;
-  onOpenGrades: () => void;
   onPay: () => void;
   onOpenEnt: () => void;
 }
 
-// moyenne, solde izly, apps épinglées puis le reste de l'ENT
-export function QuickAccess({ lunch, onOpenGrades, onPay, onOpenEnt }: QuickAccessProps) {
+// solde izly, apps épinglées puis le reste de l'ENT
+export function QuickAccess({ lunch, onPay, onOpenEnt }: QuickAccessProps) {
   const theme = useAppTheme();
   const tile = theme.colors.elevation.level2;
   const { izlyHome, roomsTab } = useSettings();
@@ -94,14 +92,13 @@ export function QuickAccess({ lunch, onOpenGrades, onPay, onOpenEnt }: QuickAcce
   const online = useOnline();
   const statuses = useServiceStatuses();
   const pinnedIds = usePinnedApps();
-  const pronoteApp = getEntApp('pronote');
   const izlyApp = getEntApp('izly');
 
-  // l'onglet notes masqué : pas de moyenne à ouvrir
-  const withAverage = unica.pronote && !!pronoteApp && !roomsTab;
+  // la moyenne a sa propre carte sur l'accueil
+  const withAverage = unica.pronote && !roomsTab;
   // sans compte, l'invitation est dans le carrousel de l'accueil
   const withIzly = izlyHome && !!izlyApp && !!izly.session;
-  // pronotecampus et izly ont déjà leur raccourci avec leur chiffre
+  // pronotecampus et izly sont déjà affichés avec leur chiffre
   const pinned = pinnedIds
     .filter((id) => !(withAverage && id === 'pronote') && !(withIzly && id === 'izly'))
     .map((id) => getEntApp(id))
@@ -132,20 +129,6 @@ export function QuickAccess({ lunch, onOpenGrades, onPay, onOpenEnt }: QuickAcce
     });
   }
 
-  // sous-titres courts : une demi-largeur n'en affiche qu'une quinzaine de lettres
-  let average = { title: '…', subtitle: 'Moyenne' };
-  if (unica.grades) {
-    const value = formatAverage(unica.grades.average);
-    average = { title: unica.grades.average !== null ? `${value} /20` : value, subtitle: 'Moyenne' };
-  } else if (!online) {
-    average = { title: 'Notes', subtitle: 'Hors ligne' };
-  } else if (unica.error) {
-    average = {
-      title: 'Notes',
-      subtitle: unica.error.kind === 'credentials' ? 'Reconnecte-toi' : 'Indisponibles',
-    };
-  }
-
   const izlyShortcut: Omit<ShortcutProps, 'badge'> | null =
     withIzly && izly.session
       ? {
@@ -169,20 +152,6 @@ export function QuickAccess({ lunch, onOpenGrades, onPay, onOpenEnt }: QuickAcce
 
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-      {withAverage && pronoteApp && (
-        <Shortcut
-          badge={
-            <EntAppIcon app={pronoteApp} size={BADGE} statusBackground={getToneColors(theme, 'primary').container} />
-          }
-          tone="primary"
-          dimmed={statuses.pronote === 'offline'}
-          title={average.title}
-          subtitle={average.subtitle}
-          accessibilityHint="Ouvre tes notes"
-          onPress={onOpenGrades}
-        />
-      )}
-
       {izlyShortcut && izlyApp && (
         <Shortcut
           badge={

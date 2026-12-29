@@ -21,6 +21,7 @@ export type StorageKey =
   | 'pinnedApps'
   | 'exams'
   | 'androidWidgetTimeline'
+  | 'averageHistory'
   | 'izlyInviteDismissed'
   | 'setupInvitesDismissed'
   | 'pronoteUnavailable'

@@ -20,7 +20,7 @@ import { useAppTheme } from '@/src/theme';
 import { openNativeApp } from '@/src/utils/browser';
 import { haptics } from '@/src/utils/haptics';
 
-// notes de PronoteCampus, chargées à l'ouverture et gardées en mémoire jusqu'à la fermeture de l'app
+// notes de PronoteCampus, chargées à l'ouverture et gardées en mémoire jusqu'à la fermeture de l'app ; seule la moyenne générale est historisée
 export default function GradesScreen() {
   const router = useRouter();
   const theme = useAppTheme();

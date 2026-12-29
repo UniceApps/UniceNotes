@@ -14,7 +14,9 @@ import {
   type PronoteSession,
 } from '@/src/services/pronote';
 import { IS_BETA } from '@/src/constants/config';
+import { clearAverageHistory, recordAverage } from '@/src/hooks/useAverageHistory';
 import type { UnicaProfile } from '@/src/services/unica';
+import { daysBetween } from '@/src/utils/date';
 import { secureStorage, storage } from '@/src/utils/storage';
 
 interface UnicaState {
@@ -47,6 +49,8 @@ let account: PronoteAccount | null = null;
 let session: PronoteSession | null = null;
 // une seule connexion à la fois : le jeton ne sert qu'une fois
 let connecting: Promise<PronoteSession> | null = null;
+// dernier chargement réussi des notes
+let gradesLoadedAt: number | null = null;
 const listeners = new Set<() => void>();
 
 function emit(patch: Partial<UnicaState>): void {
@@ -155,6 +159,8 @@ export async function signInUnica(
     if (!result && !next) throw pronoteError;
     if (next) await secureStorage.set('unica', JSON.stringify(next));
     if (result) session = result.session;
+    // autre étudiant : l'historique de la moyenne n'est pas le sien
+    if (result?.name && state.name && result.name !== state.name) await clearAverageHistory();
     // refus du compte, pas une panne : plus d'invitation à connecter pronotecampus
     const unavailable = !result && !(pronoteError instanceof PronoteError && pronoteError.kind === 'network');
     await (unavailable ? storage.set('pronoteUnavailable', '1') : storage.remove('pronoteUnavailable')).catch(() => {});
@@ -182,12 +188,14 @@ export async function signInUnica(
 export async function signOutUnica(): Promise<void> {
   account = null;
   session = null;
+  gradesLoadedAt = null;
   emit(EMPTY);
   await Promise.all([
     secureStorage.remove('pronote'),
     secureStorage.remove('unica'),
     storage.remove('pronoteUnavailable').catch(() => {}),
     storage.remove('pronotePeriod').catch(() => {}),
+    clearAverageHistory(),
     // sinon la page du cas reconnecte sans mot de passe
     clearWebData(),
   ]);
@@ -235,6 +243,11 @@ export async function loadGrades(requested?: string): Promise<void> {
       session = null;
       emit({ grades: await load(await connect()) });
     }
+    // déconnexion pendant le chargement : rien n'est gardé
+    if (account && state.grades) {
+      gradesLoadedAt = Date.now();
+      recordAverage(state.grades);
+    }
     // période disparue (nouvelle année) : retour à la période en cours
     if (pinned && state.grades?.period?.id !== pinned) storage.remove('pronotePeriod').catch(() => {});
   } catch (error) {
@@ -244,6 +257,11 @@ export async function loadGrades(requested?: string): Promise<void> {
   } finally {
     emit({ loading: false });
   }
+}
+
+// app restée ouverte depuis la veille : le retour au premier plan compte comme un lancement
+export function refreshGradesOnNewDay(): void {
+  if (gradesLoadedAt !== null && daysBetween(new Date(gradesLoadedAt), new Date()) > 0) loadGrades();
 }
 
 export function useUnica(): UnicaState {

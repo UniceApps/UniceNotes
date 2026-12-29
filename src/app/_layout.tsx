@@ -16,6 +16,7 @@ import { IzlyLinkPrompt } from '@/src/components/izly/IzlyLinkPrompt';
 import { AlertHost } from '@/src/components/ui/AlertSheet';
 import { CalendarProvider } from '@/src/context/CalendarContext';
 import { loadSettings, SettingsProvider, type Settings } from '@/src/context/SettingsContext';
+import { loadAverageHistory } from '@/src/hooks/useAverageHistory';
 import { loadExams } from '@/src/hooks/useExams';
 import { loadPinnedApps } from '@/src/hooks/usePinnedApps';
 import { loadUnicaAccount } from '@/src/hooks/useUnica';
@@ -35,6 +36,7 @@ async function prepare(): Promise<Settings> {
     loadPinnedApps(),
     loadExams(),
     loadUnicaAccount(),
+    loadAverageHistory(),
     Font.loadAsync({ BricolageGrotesque: require('../assets/bricolage-grotesque.ttf') }),
     // une erreur de Measure ne doit pas bloquer le démarrage
     Measure.init({ config: new MeasureConfig({}) }).catch(console.warn),

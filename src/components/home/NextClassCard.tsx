@@ -5,6 +5,7 @@ import { Button, Icon, Text } from 'react-native-paper';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { IconBadge } from '@/src/components/ui/IconBadge';
+import { MorePill } from '@/src/components/ui/MorePill';
 import { PressableScale } from '@/src/components/ui/PressableScale';
 import { Bone, Skeleton } from '@/src/components/ui/Skeleton';
 import { Watermark } from '@/src/components/ui/Watermark';
@@ -88,12 +89,7 @@ function DayCard({ agenda, onPress }: { agenda: AgendaState; onPress: () => void
             {summary}
           </Text>
         </View>
-        <View style={[styles.more, { borderColor: c.outlineVariant }]}>
-          <Text variant="labelLarge" style={{ color: c.onSurfaceVariant }}>
-            EDT
-          </Text>
-          <Icon source="arrow-top-right" size={16} color={c.onSurfaceVariant} />
-        </View>
+        <MorePill label="EDT" />
       </View>
 
       {items.slice(0, MAX_ROWS).map((item, index) => (
@@ -264,16 +260,6 @@ function LiveDot({ color }: { color: string }) {
 const styles = StyleSheet.create({
   card: { borderRadius: 28, padding: 20, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  more: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingLeft: 12,
-    paddingRight: 10,
-    paddingVertical: 6,
-  },
   course: { flex: 1, flexDirection: 'row', gap: 10, padding: 12, borderRadius: 16 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   track: { flex: 1, height: 8, borderRadius: 4, overflow: 'hidden' },

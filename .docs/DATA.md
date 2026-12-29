@@ -12,7 +12,7 @@ All keys are listed in `src/utils/storage.ts`.
 Encrypted storage backed by the iOS Keychain / Android Keystore. On iOS the items stay on the device (`AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`: no backup, no transfer to a new iPhone) and are wiped on the first launch after a reinstall. Signing out of UniCA also clears the cookies and storage of every WebView (CAS, ENT services).
 
 - `adeid`: ADE timetable code, either a student number or a program id ending with `-VET`
-- `pronote`: PronoteCampus account (login, single-use app token renewed at each sign-in, device id, browser id, name); the password is typed on the university CAS page and never reaches the app, and grades stay in memory only
+- `pronote`: PronoteCampus account (login, single-use app token renewed at each sign-in, device id, browser id, name); the password is typed on the university CAS page and never reaches the app, and grades stay in memory only, except the overall average (see `averageHistory`)
 - `unica`: UniCA account details read from the university CAS success page after sign-in (CAS login, student number, name, email, program code, enrolment year, account end date); the student card id is never kept; removed on sign-out
 - `izly`: Izly session (tokens, QR code signing key, one-time code seed and counter, 6-digit secret code, name) and last known balance; removed on sign-out
 
@@ -43,6 +43,7 @@ Unencrypted key-value storage for non-sensitive preferences.
 - `pinnedApps`: ids of the ENT services pinned to the home screen's quick access (3 max)
 - `exams`: ADE ids of the classes marked as exams (DS), reminded by a local notification 24 h before
 - `androidWidgetTimeline`: upcoming classes read by the Android widget
+- `averageHistory`: overall PronoteCampus average, one value per day and per grading period, recorded when the app loads the grades and kept for 90 days, drawn on the home screen and the Notes tab; removed on sign-out
 - `izlyHome`: `false` when the Izly tile (QR code or invitation) is hidden from the home screen
 - `izlyInviteDismissed`: `1` once the home screen's invitation to add an Izly account has been closed
 - `pronoteUnavailable`: `1` when PronoteCampus refused the UniCA account at sign-in (students outside Polytech), so the app stops inviting to connect it

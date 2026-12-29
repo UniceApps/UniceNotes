@@ -6,12 +6,8 @@ import { Text } from 'react-native-paper';
 import { Card } from '@/src/components/ui/Card';
 import type { PronoteGrade, PronoteSubject } from '@/src/services/pronote';
 import { getCourseColors, useAppTheme } from '@/src/theme';
-
-const SHORT_MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
-
-export function formatAverage(value: number | null): string {
-  return value === null ? '—' : value.toFixed(2).replace('.', ',');
-}
+import { formatDayMonth } from '@/src/utils/date';
+import { formatAverage } from '@/src/utils/grades';
 
 function formatCoefficient(value: number): string {
   return String(Math.round(value * 100) / 100).replace('.', ',');
@@ -77,7 +73,7 @@ function GradeRow({ grade }: { grade: PronoteGrade }) {
     grade.coefficient !== 1 ? `coef. ${formatCoefficient(grade.coefficient)}` : null,
   ].filter(Boolean);
   const stats = formatStats(grade.classAverage, grade.min, grade.max);
-  const date = grade.date ? `${grade.date.getDate()} ${SHORT_MONTHS[grade.date.getMonth()]}` : '';
+  const date = grade.date ? formatDayMonth(grade.date) : '';
   const numeric = grade.score !== null && !grade.value.includes('★');
 
   return (

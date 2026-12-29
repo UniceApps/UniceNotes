@@ -17,6 +17,8 @@ const MONTHS = [
   'décembre',
 ];
 
+const SHORT_MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+
 const pad = (n: number) => String(n).padStart(2, '0');
 
 export function capitalize(text: string): string {
@@ -65,6 +67,11 @@ export function formatDuration(minutes: number): string {
 export function formatLongDate(date: Date): string {
   const day = date.getDate();
   return capitalize(`${DAYS[date.getDay()]} ${day === 1 ? '1er' : day} ${MONTHS[date.getMonth()]}`);
+}
+
+// "12 oct."
+export function formatDayMonth(date: Date): string {
+  return `${date.getDate()} ${SHORT_MONTHS[date.getMonth()]}`;
 }
 
 export function formatIsoDate(date: Date): string {
