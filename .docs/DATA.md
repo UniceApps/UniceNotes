@@ -15,6 +15,7 @@ Encrypted storage backed by the iOS Keychain / Android Keystore. On iOS the item
 - `pronote`: PronoteCampus account (login, single-use app token renewed at each sign-in, device id, browser id, name); the password is typed on the university CAS page and never reaches the app, and grades stay in memory only, except the overall average (see `averageHistory`)
 - `unica`: UniCA account details read from the university CAS success page after sign-in (CAS login, student number, name, email, program code, enrolment year, account end date); the student card id is never kept; removed on sign-out
 - `izly`: Izly session (tokens, QR code signing key, one-time code seed and counter, 6-digit secret code, name) and last known balance; removed on sign-out
+- `sowesign`: SoWeSign session (access token, long-lived refresh token, student id), student name and cached courses; the password is typed on the official SoWeSign page and never reaches the app; removed on sign-out
 
 ## AsyncStorage
 

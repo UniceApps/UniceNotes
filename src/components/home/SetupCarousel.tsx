@@ -15,12 +15,12 @@ import { useAppTheme } from '@/src/theme';
 import { haptics } from '@/src/utils/haptics';
 import { storage } from '@/src/utils/storage';
 
-export type SetupId = 'edt' | 'pronote';
+export type SetupId = 'edt' | 'pronote' | 'sowesign';
 
 const GAP = 12;
 const AUTO_MS = 5000;
 
-// invitations fermées (edt, pronotecampus) ; izly garde la sienne
+// invitations fermées (edt, pronotecampus, sowesign) ; izly garde la sienne
 export function useDismissedSetups(): { dismissed: SetupId[] | null; dismiss: (id: SetupId) => void } {
   // null tant que le stockage n'a pas été lu
   const [dismissed, setDismissed] = useState<SetupId[] | null>(null);

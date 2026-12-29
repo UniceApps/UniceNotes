@@ -79,6 +79,7 @@ export const ENT_APPS: EntApp[] = [
     symbol: 'signature',
     url: 'https://app.sowesign.com/login',
     native: 'studentapp://',
+    screen: '/sowesign',
   },
   {
     id: 'dossier-web',

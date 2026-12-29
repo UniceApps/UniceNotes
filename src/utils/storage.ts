@@ -29,14 +29,15 @@ export type StorageKey =
   | 'pronoteUnavailable'
   | 'pronotePeriod'
   | 'izlyHome'
+  | 'sowesignHome'
   | 'roomsTab'
   | 'secureStorageVersion'
   // mode bêta uniquement
   | 'pronoteJournal';
 
-export type SecureKey = 'adeid' | 'izly' | 'pronote' | 'unica';
+export type SecureKey = 'adeid' | 'izly' | 'pronote' | 'sowesign' | 'unica';
 
-const SECURE_KEYS: SecureKey[] = ['adeid', 'izly', 'pronote', 'unica'];
+const SECURE_KEYS: SecureKey[] = ['adeid', 'izly', 'pronote', 'sowesign', 'unica'];
 
 // 1 : trousseau limité à l'appareil (ni sauvegarde ni transfert)
 const SECURE_STORAGE_VERSION = '1';

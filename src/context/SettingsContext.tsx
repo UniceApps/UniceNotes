@@ -4,6 +4,7 @@ import { OOBE_VERSION } from '@/src/constants/config';
 import { resetExams } from '@/src/hooks/useExams';
 import { logoutIzly } from '@/src/hooks/useIzly';
 import { resetHomeWidgets } from '@/src/hooks/useHomeWidgets';
+import { logoutSoWeSign } from '@/src/hooks/useSoWeSign';
 import { resetPinnedApps } from '@/src/hooks/usePinnedApps';
 import { signOutUnica } from '@/src/hooks/useUnica';
 import { clearCalendarCache } from '@/src/services/calendar-cache';
@@ -24,6 +25,8 @@ export interface Settings {
   oobeCompleted: boolean;
   // onglet salles libres à la place des notes (hors polytech)
   roomsTab: boolean;
+  // raccourci d'émargement (ou invitation) sowesign sur l'accueil
+  sowesignHome: boolean;
 }
 
 interface SettingsContextValue extends Settings {
@@ -35,6 +38,7 @@ interface SettingsContextValue extends Settings {
   setNotifications: (on: boolean) => void;
   setOobeCompleted: (done: boolean) => void;
   setRoomsTab: (on: boolean) => void;
+  setSowesignHome: (on: boolean) => void;
   clearAllData: () => Promise<void>;
 }
 
@@ -47,6 +51,7 @@ const DEFAULT_SETTINGS: Settings = {
   notifications: true,
   oobeCompleted: false,
   roomsTab: false,
+  sowesignHome: true,
 };
 
 // lu hors de React par l'ouverture des services de l'ENT : un onglet masqué ne s'ouvre pas
@@ -57,7 +62,7 @@ const SettingsContext = createContext<SettingsContextValue | null>(null);
 
 // lu une seule fois, avant le premier rendu (voir app/_layout.tsx)
 export async function loadSettings(): Promise<Settings> {
-  const [adeid, haptics, holidays, izlyHome, liveActivities, notifications, oobeCompleted, roomsTab] =
+  const [adeid, haptics, holidays, izlyHome, liveActivities, notifications, oobeCompleted, roomsTab, sowesignHome] =
     await Promise.all([
       secureStorage.get('adeid'),
       storage.get('haptics'),
@@ -67,6 +72,7 @@ export async function loadSettings(): Promise<Settings> {
       storage.get('notifications'),
       storage.get('oobeCompleted'),
       storage.get('roomsTab'),
+      storage.get('sowesignHome'),
     ]);
 
   // "demo" : ancien marqueur « non configuré » des versions < 3.4
@@ -85,6 +91,7 @@ export async function loadSettings(): Promise<Settings> {
     notifications: notifications !== 'false',
     oobeCompleted: oobeVersion >= OOBE_VERSION,
     roomsTab: roomsTabEnabled,
+    sowesignHome: sowesignHome !== 'false',
   };
 }
 
@@ -118,6 +125,11 @@ export function SettingsProvider({ initial, children }: { initial: Settings; chi
       storage.set('izlyHome', String(on));
     },
 
+    setSowesignHome(on) {
+      update({ sowesignHome: on });
+      storage.set('sowesignHome', String(on));
+    },
+
     setLiveActivities(on) {
       update({ liveActivities: on });
       storage.set('liveActivities', String(on));
@@ -146,6 +158,7 @@ export function SettingsProvider({ initial, children }: { initial: Settings; chi
         secureStorage.remove('adeid'),
         storage.clear(),
         logoutIzly(),
+        logoutSoWeSign(),
         signOutUnica(),
       ]);
       clearCalendarCache();

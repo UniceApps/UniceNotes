@@ -1,4 +1,4 @@
-// md5, sha-256 et aes-128-cbc sans dépendance, pour le protocole de PronoteCampus
+// md5, sha-256 et aes-cbc (128 et 256 bits) sans dépendance, pour PronoteCampus et SoWeSign
 
 export function utf8Encode(text: string): Uint8Array {
   const bytes: number[] = [];
@@ -159,7 +159,7 @@ export function sha256(bytes: Uint8Array): Uint8Array {
   return new Uint8Array(out.buffer);
 }
 
-// aes-128
+// aes-128 et aes-256
 
 const SBOX = new Uint8Array(256);
 const INV_SBOX = new Uint8Array(256);
@@ -191,28 +191,33 @@ function mul(a: number, b: number): number {
 }
 
 function expandKey(key: Uint8Array): Uint8Array {
-  if (key.length !== 16) throw new Error('clé aes-128 attendue');
-  const keys = new Uint8Array(176);
+  const size = key.length;
+  if (size !== 16 && size !== 32) throw new Error('clé aes-128 ou aes-256 attendue');
+  // 10 tours pour 128 bits, 14 pour 256
+  const keys = new Uint8Array(size === 16 ? 176 : 240);
   keys.set(key);
   let rcon = 1;
-  for (let i = 16; i < 176; i += 4) {
+  for (let i = size; i < keys.length; i += 4) {
     let t = keys.slice(i - 4, i);
-    if (i % 16 === 0) {
+    if (i % size === 0) {
       t = Uint8Array.of(SBOX[t[1]] ^ rcon, SBOX[t[2]], SBOX[t[3]], SBOX[t[0]]);
       rcon = xtime(rcon);
+    } else if (size === 32 && i % size === 16) {
+      t = t.map((byte) => SBOX[byte]);
     }
-    for (let j = 0; j < 4; j++) keys[i + j] = keys[i - 16 + j] ^ t[j];
+    for (let j = 0; j < 4; j++) keys[i + j] = keys[i - size + j] ^ t[j];
   }
   return keys;
 }
 
 function encryptBlock(block: Uint8Array, keys: Uint8Array): void {
+  const rounds = keys.length / 16 - 1;
   for (let i = 0; i < 16; i++) block[i] ^= keys[i];
-  for (let round = 1; round <= 10; round++) {
+  for (let round = 1; round <= rounds; round++) {
     const s = block.map((byte) => SBOX[byte]);
     // décalage des lignes
     for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) block[c * 4 + r] = s[((c + r) % 4) * 4 + r];
-    if (round < 10) {
+    if (round < rounds) {
       for (let c = 0; c < 4; c++) {
         const [a0, a1, a2, a3] = block.slice(c * 4, c * 4 + 4);
         block[c * 4] = xtime(a0) ^ xtime(a1) ^ a1 ^ a2 ^ a3;
@@ -226,8 +231,9 @@ function encryptBlock(block: Uint8Array, keys: Uint8Array): void {
 }
 
 function decryptBlock(block: Uint8Array, keys: Uint8Array): void {
-  for (let i = 0; i < 16; i++) block[i] ^= keys[160 + i];
-  for (let round = 9; round >= 0; round--) {
+  const rounds = keys.length / 16 - 1;
+  for (let i = 0; i < 16; i++) block[i] ^= keys[rounds * 16 + i];
+  for (let round = rounds - 1; round >= 0; round--) {
     const s = block.slice();
     for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) block[((c + r) % 4) * 4 + r] = INV_SBOX[s[c * 4 + r]];
     for (let i = 0; i < 16; i++) block[i] ^= keys[round * 16 + i];

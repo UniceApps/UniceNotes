@@ -16,11 +16,13 @@ interface SheetProps {
   onClose?: () => void;
   // push : s'empile sur la feuille ouverte, qui revient ensuite (au lieu de la fermer)
   stack?: boolean;
+  // le contenu capte les gestes (dessin) : la feuille ne se ferme plus en glissant dessus
+  locked?: boolean;
   children: ReactNode;
 }
 
 // feuille flottante modale, ouverte avec sheetRef.current.present()
-export function Sheet({ sheetRef, onClose, stack, children }: SheetProps) {
+export function Sheet({ sheetRef, onClose, stack, locked, children }: SheetProps) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   // iOS : l'inset d'un onglet inclut la barre, que la feuille recouvre
@@ -39,6 +41,7 @@ export function Sheet({ sheetRef, onClose, stack, children }: SheetProps) {
       stackBehavior={stack ? 'push' : 'replace'}
       enableDynamicSizing
       enablePanDownToClose
+      enableContentPanningGesture={!locked}
       detached
       bottomInset={bottom + 8}
       style={{ marginHorizontal: 12 }}

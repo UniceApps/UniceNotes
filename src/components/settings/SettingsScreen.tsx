@@ -13,6 +13,7 @@ import { Watermark } from '@/src/components/ui/Watermark';
 import { APP_VERSION, BUILD_COMMIT, IS_BETA, LINKS } from '@/src/constants/config';
 import { useSettings } from '@/src/context/SettingsContext';
 import { useIzly } from '@/src/hooks/useIzly';
+import { useSoWeSign } from '@/src/hooks/useSoWeSign';
 import { useUnica } from '@/src/hooks/useUnica';
 import { alertNotificationsDenied, NOTIFICATIONS_SUPPORTED, requestReminderPermission } from '@/src/services/reminders';
 import { LIVE_ACTIVITIES_SUPPORTED } from '@/src/services/widgets';
@@ -27,10 +28,12 @@ export function SettingsScreen({ tab = false }: { tab?: boolean }) {
   const settings = useSettings();
   const unica = useUnica();
   const izly = useIzly();
+  const sowesign = useSoWeSign();
   // comptes connectés, en sous-titre court
   const accounts = [
     unica.profile !== null || unica.pronote ? 'UniCA' : null,
     izly.session ? 'Izly' : null,
+    sowesign.session ? 'SoWeSign' : null,
   ].filter((name): name is string => name !== null);
   const [notice, setNotice] = useState<string | null>(null);
 

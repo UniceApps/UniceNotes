@@ -18,6 +18,7 @@ import { WidgetSlot } from '@/src/components/home/WidgetSlot';
 import { useIzlyInvite } from '@/src/components/izly/IzlyInvite';
 import { openIzlyReconnect } from '@/src/components/izly/IzlyLinkPrompt';
 import { IzlyPaySheet, type IzlyPayHandle } from '@/src/components/izly/IzlyPaySheet';
+import { SignSheet, type SignHandle } from '@/src/components/sowesign/SignSheet';
 import { isLunchTime } from '@/src/components/izly/IzlyPayTile';
 import { Banner } from '@/src/components/ui/Banner';
 import { IconBadge } from '@/src/components/ui/IconBadge';
@@ -27,6 +28,7 @@ import { useSettings } from '@/src/context/SettingsContext';
 import { useAgenda } from '@/src/hooks/useAgenda';
 import { swapHomeWidgets, useHomeWidgets, type HomeWidgetId } from '@/src/hooks/useHomeWidgets';
 import { syncIzly, useIzly } from '@/src/hooks/useIzly';
+import { syncSoWeSign, useSoWeSign } from '@/src/hooks/useSoWeSign';
 import { useServiceStatus } from '@/src/hooks/useServiceStatus';
 import { loadGrades, refreshGradesOnNewDay, useUnica } from '@/src/hooks/useUnica';
 import { useAppTheme } from '@/src/theme';
@@ -39,11 +41,13 @@ export default function HomeScreen() {
   const router = useRouter();
   const navigation = useNavigation();
   const theme = useAppTheme();
-  const { holidays, izlyHome, roomsTab } = useSettings();
+  const { holidays, izlyHome, roomsTab, sowesignHome } = useSettings();
   const agenda = useAgenda();
   const payRef = useRef<IzlyPayHandle>(null);
+  const signRef = useRef<SignHandle>(null);
   const unica = useUnica();
   const izlyInvite = useIzlyInvite();
+  const sowesign = useSoWeSign();
   const setups = useDismissedSetups();
   const pronoteStatus = useServiceStatus('pronote');
   const izlyStatus = useServiceStatus('izly');
@@ -116,6 +120,11 @@ export default function HomeScreen() {
     router.replace('/oobe');
   }
 
+  function openSoWeSign() {
+    haptics('light');
+    router.push('/sowesign');
+  }
+
   function openIzly() {
     haptics('light');
     router.push('/izly');
@@ -125,6 +134,7 @@ export default function HomeScreen() {
     haptics('medium');
     agenda.refresh();
     syncIzly();
+    if (sowesignHome) syncSoWeSign();
     if (unica.pronote) loadGrades(unica.grades?.period?.id);
   }
 
@@ -136,6 +146,7 @@ export default function HomeScreen() {
   // un service pas encore configuré : ce qu'il apporte, jusqu'à ce qu'on ferme l'invitation
   const pronoteApp = getEntApp('pronote');
   const izlyApp = getEntApp('izly');
+  const sowesignApp = getEntApp('sowesign');
   const invites: SetupInvite[] = [];
   const hideAlert = (id: string) => {
     haptics('selection');
@@ -204,6 +215,24 @@ export default function HomeScreen() {
     });
   }
 
+  if (
+    sowesignHome &&
+    sowesign.loaded &&
+    !sowesign.session &&
+    sowesignApp &&
+    setups.dismissed &&
+    !setups.dismissed.includes('sowesign')
+  ) {
+    invites.push({
+      id: 'sowesign',
+      badge: <EntAppIcon app={sowesignApp} size={40} />,
+      title: 'Émarge sans sortir ton app',
+      text: "Scanne le QR code du cours et signe depuis l'accueil.",
+      onOpen: () => router.push('/sowesign-login'),
+      onDismiss: () => setups.dismiss('sowesign'),
+    });
+  }
+
   // aucun service : un seul appel à l'action, les alertes de reconnexion restent
   const empty = !agenda.configured && !unica.pronote && !unica.profile && izly.loaded && !izly.session;
   const shownInvites = empty ? invites.filter((invite) => invite.tone === 'error') : invites;
@@ -225,9 +254,7 @@ export default function HomeScreen() {
         : null,
     // l'onglet notes masqué : pas de moyenne à ouvrir
     average:
-      unica.pronote && !roomsTab
-        ? { title: 'Moyenne générale', content: <AverageCard onOpen={openGrades} /> }
-        : null,
+      unica.pronote && !roomsTab ? { title: 'Moyenne générale', content: <AverageCard onOpen={openGrades} /> } : null,
   };
   const shownWidgets = widgetOrder.filter((id) => widgets[id] !== null);
   const reordering = editing && shownWidgets.length > 1;
@@ -270,6 +297,7 @@ export default function HomeScreen() {
         <>
           <AnnouncementSheet />
           <IzlyPaySheet ref={payRef} />
+          <SignSheet ref={signRef} />
         </>
       }
     >
@@ -295,7 +323,12 @@ export default function HomeScreen() {
         />
       )}
 
-      <QuickAccess onOpenEnt={openEnt} />
+      <QuickAccess
+        now={agenda.now}
+        onOpenEnt={openEnt}
+        onSign={(course) => signRef.current?.open(course)}
+        onOpenSoWeSign={openSoWeSign}
+      />
 
       {/* rendu seulement s'il a du contenu : screen espace chaque enfant, même vide */}
       {shownInvites.length > 0 && <SetupCarousel invites={shownInvites} />}

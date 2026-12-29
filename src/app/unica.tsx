@@ -14,6 +14,7 @@ import { SectionTitle } from '@/src/components/ui/SectionTitle';
 import { IS_BETA } from '@/src/constants/config';
 import { useSettings } from '@/src/context/SettingsContext';
 import { logoutIzly, useIzly } from '@/src/hooks/useIzly';
+import { logoutSoWeSign, useSoWeSign } from '@/src/hooks/useSoWeSign';
 import { signOutUnica, useUnica } from '@/src/hooks/useUnica';
 import { PROGRAM_SUFFIX } from '@/src/services/edt';
 import { pronoteJournal } from '@/src/services/pronote';
@@ -65,7 +66,7 @@ export default function UnicaScreen() {
 
   // un bloc par section, sans fragment : screen espace ses enfants directs de façon égale
   return (
-    <Screen modal title="Mes comptes" subtitle="UniCA et Izly" overlay={<ModalAlertHost />}>
+    <Screen modal title="Mes comptes" subtitle="UniCA, SoWeSign et Izly" overlay={<ModalAlertHost />}>
       {connected && (
         <AccountCard name={unica.profile?.name ?? unica.name ?? 'Compte UniCA'} login={unica.profile?.login} />
       )}
@@ -91,6 +92,7 @@ export default function UnicaScreen() {
         </Card>
       )}
       {connected && unica.profile && <EdtChoice profile={unica.profile} />}
+      <SoWeSignSection />
       <IzlySection />
       {IS_BETA && <Journal />}
       {/* réglage secondaire, tout en bas */}
@@ -197,6 +199,82 @@ function TabChoice() {
           subtitle={roomsTab ? 'Onglet Salles' : 'Onglet Notes'}
           onPress={() => toggle(!roomsTab)}
           right={<Switch value={roomsTab} onValueChange={toggle} />}
+        />
+      </ListGroup>
+    </View>
+  );
+}
+
+// compte sowesign : émargement depuis l'accueil
+function SoWeSignSection() {
+  const router = useRouter();
+  const sowesign = useSoWeSign();
+  const { sowesignHome, setSowesignHome } = useSettings();
+  const session = sowesign.session;
+
+  function toggleHome(on: boolean) {
+    haptics('selection');
+    setSowesignHome(on);
+  }
+
+  // écran poussé ou connexion en modale : la modale des comptes se ferme d'abord
+  function open() {
+    haptics('light');
+    router.back();
+    router.push(session ? '/sowesign' : '/sowesign-login');
+  }
+
+  function remove() {
+    haptics('warning');
+    showAlert({
+      title: 'Supprimer le compte SoWeSign',
+      message: "Ton compte SoWeSign sera retiré de l'app. Tu pourras le reconnecter à tout moment.",
+      icon: 'logout',
+      buttons: [
+        { text: 'Annuler', style: 'cancel' },
+        {
+          text: 'Supprimer',
+          style: 'destructive',
+          onPress: async () => {
+            await logoutSoWeSign();
+            haptics('success');
+          },
+        },
+      ],
+    });
+  }
+
+  return (
+    <View>
+      <SectionTitle title="SoWeSign" />
+      <ListGroup>
+        {session ? (
+          <>
+            <ListItem
+              icon="draw-pen"
+              tone="tertiary"
+              title="Compte SoWeSign"
+              subtitle={sowesign.expired ? 'Session expirée' : sowesign.session?.name || 'Connecté'}
+              onPress={open}
+            />
+            <ListItem icon="delete-outline" tone="error" title="Supprimer le compte SoWeSign" onPress={remove} />
+          </>
+        ) : (
+          <ListItem
+            icon="plus"
+            tone="tertiary"
+            title="Ajouter le compte SoWeSign"
+            subtitle="Scan du QR code et signature"
+            onPress={open}
+          />
+        )}
+        <ListItem
+          icon="home-outline"
+          tone="tertiary"
+          title="SoWeSign sur l'accueil"
+          subtitle={session ? "Raccourci d'émargement" : "Invitation à l'ajouter"}
+          onPress={() => toggleHome(!sowesignHome)}
+          right={<Switch value={sowesignHome} onValueChange={toggleHome} />}
         />
       </ListGroup>
     </View>

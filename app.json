@@ -60,6 +60,13 @@
       "expo-font",
       "expo-secure-store",
       "expo-web-browser",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Les services de l'ENT ouverts dans l'application peuvent utiliser l'appareil photo, par exemple pour scanner un QR code d'émargement.",
+          "recordAudioAndroid": false
+        }
+      ],
       "expo-quick-actions",
       "expo-app-intents",
       "expo-observe",

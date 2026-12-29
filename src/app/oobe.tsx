@@ -29,6 +29,7 @@ import { APP_VERSION, LINKS } from '@/src/constants/config';
 import { getEntApp } from '@/src/constants/ent';
 import { useSettings } from '@/src/context/SettingsContext';
 import { useIzly } from '@/src/hooks/useIzly';
+import { useSoWeSign } from '@/src/hooks/useSoWeSign';
 import { useUnica } from '@/src/hooks/useUnica';
 import { hasReminderPermission, NOTIFICATIONS_SUPPORTED, requestReminderPermission } from '@/src/services/reminders';
 import { useAppTheme, type Tone } from '@/src/theme';
@@ -36,7 +37,7 @@ import { openURL } from '@/src/utils/browser';
 import { haptics } from '@/src/utils/haptics';
 import { storage } from '@/src/utils/storage';
 
-type Service = 'unica' | 'edt' | 'izly';
+type Service = 'unica' | 'edt' | 'izly' | 'sowesign';
 type Step = 'welcome' | 'services' | Service | 'notifications' | 'appearance';
 
 interface ServiceOption {
@@ -49,6 +50,7 @@ const SERVICES: ServiceOption[] = [
   { id: 'unica', title: 'PronoteCampus', text: 'Notes' },
   { id: 'edt', title: 'EDT', text: 'Cours et widgets' },
   { id: 'izly', title: 'Izly', text: 'Paiement CROUS' },
+  { id: 'sowesign', title: 'SoWeSign', text: 'Émargement' },
 ];
 
 const DEFAULT_SERVICES: Service[] = ['unica', 'edt'];
@@ -72,7 +74,7 @@ function StepBadge({ step, size = 44 }: { step: Step; size?: number }) {
   return icon ? <IconBadge icon={icon.icon} tone={icon.tone} size={size} /> : null;
 }
 
-const BADGE_APPS: Partial<Record<Step, string>> = { unica: 'pronote', izly: 'izly' };
+const BADGE_APPS: Partial<Record<Step, string>> = { unica: 'pronote', izly: 'izly', sowesign: 'sowesign' };
 const BADGE_ICONS: Partial<Record<Step, { icon: string; tone: Tone }>> = {
   edt: { icon: 'calendar-month', tone: 'primary' },
   notifications: { icon: 'bell-ring-outline', tone: 'secondary' },
@@ -153,6 +155,9 @@ export default function OobeScreen() {
             <EdtStep label={label} adeid={adeid} onConfigure={() => router.push('/edt-config')} onNext={next} />
           )}
           {step === 'izly' && <IzlyStep label={label} onConnect={() => router.push('/izly')} onNext={next} />}
+          {step === 'sowesign' && (
+            <SoWeSignStep label={label} onConnect={() => router.push('/sowesign-login')} onNext={next} />
+          )}
           {step === 'notifications' && <NotificationsStep label={label} onNext={next} />}
           {step === 'appearance' && <AppearanceStep label={label} onFinish={finish} />}
         </Animated.View>
@@ -288,12 +293,31 @@ function IzlyStep({ label, onConnect, onNext }: { label: string; onConnect: () =
   );
 }
 
+function SoWeSignStep({ label, onConnect, onNext }: { label: string; onConnect: () => void; onNext: () => void }) {
+  const sowesign = useSoWeSign();
+  return (
+    <ServiceStep
+      label={label}
+      badge="sowesign"
+      title="SoWeSign"
+      text="Quand un cours est ouvert à l'émargement, scanne le QR code et signe depuis l'accueil."
+      done={
+        sowesign.session ? (sowesign.session.name ? `Connecté · ${sowesign.session.name}` : 'Compte connecté') : null
+      }
+      action="Connecter SoWeSign"
+      icon="draw-pen"
+      onAction={onConnect}
+      onNext={onNext}
+    />
+  );
+}
+
 function Welcome({ onNext, onSettings }: { onNext: () => void; onSettings: () => void }) {
   const theme = useAppTheme();
   return (
     <StepContent
       title="UniceNotes"
-      text="Délaisse les vieux intranets : ton emploi du temps, tes notes et Izly, réunis dans une seule app."
+      text="Délaisse les vieux intranets : ton emploi du temps, tes notes, Izly et l'émargement, réunis dans une seule app."
     >
       <Button mode="contained" icon="arrow-right" contentStyle={{ flexDirection: 'row-reverse' }} onPress={onNext}>
         Commencer

@@ -1,14 +1,16 @@
 import { useIzly } from '@/src/hooks/useIzly';
 import { useOnline } from '@/src/hooks/useOnline';
+import { useSoWeSign } from '@/src/hooks/useSoWeSign';
 import { useUnica } from '@/src/hooks/useUnica';
 
 // ok : connecté ; error : dernière synchro en échec ; reconnect : il faut se reconnecter ; offline : pas de réseau
 export type ServiceStatus = 'ok' | 'error' | 'reconnect' | 'offline';
 
-// services intégrés à l'app (pronotecampus, izly) ; null pour les autres ou sans compte
+// services intégrés à l'app (pronotecampus, izly, sowesign) ; null pour les autres ou sans compte
 export function useServiceStatuses(): Record<string, ServiceStatus | null> {
   const unica = useUnica();
   const izly = useIzly();
+  const sowesign = useSoWeSign();
   const online = useOnline();
 
   let pronote: ServiceStatus | null = null;
@@ -25,7 +27,14 @@ export function useServiceStatuses(): Record<string, ServiceStatus | null> {
     else izlyStatus = izly.error ? 'error' : 'ok';
   }
 
-  return { pronote, izly: izlyStatus };
+  let sowesignStatus: ServiceStatus | null = null;
+  if (sowesign.session) {
+    if (!online) sowesignStatus = 'offline';
+    else if (sowesign.expired) sowesignStatus = 'reconnect';
+    else sowesignStatus = sowesign.error ? 'error' : 'ok';
+  }
+
+  return { pronote, izly: izlyStatus, sowesign: sowesignStatus };
 }
 
 export function useServiceStatus(appId: string): ServiceStatus | null {

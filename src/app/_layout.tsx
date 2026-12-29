@@ -94,6 +94,9 @@ export default function RootLayout() {
                     <Stack.Screen name="edt-config" options={{ presentation: 'modal' }} />
                     {/* poussé, pas en modale : la feuille de paiement s'affiche par-dessus */}
                     <Stack.Screen name="izly" />
+                    {/* poussé aussi : la feuille d'émargement s'affiche par-dessus */}
+                    <Stack.Screen name="sowesign" />
+                    <Stack.Screen name="sowesign-login" options={{ presentation: 'modal' }} />
                     {/* ouvertes depuis l'emploi du temps */}
                     <Stack.Screen name="free-rooms" />
                     {/* compte UniCA et connexion au cas de l'université */}
