@@ -87,7 +87,14 @@ export function SettingsScreen({ tab = false }: { tab?: boolean }) {
           text: 'Supprimer',
           style: 'destructive',
           onPress: async () => {
-            await settings.clearAllData();
+            try {
+              await settings.clearAllData();
+            } catch (error) {
+              console.warn(error);
+              haptics('error');
+              setNotice("Certaines données n'ont pas pu être effacées, réessaie.");
+              return;
+            }
             haptics('success');
             restartFromOobe();
           },

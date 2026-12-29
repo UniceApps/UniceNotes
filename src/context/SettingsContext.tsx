@@ -64,7 +64,8 @@ const SettingsContext = createContext<SettingsContextValue | null>(null);
 export async function loadSettings(): Promise<Settings> {
   const [adeid, haptics, holidays, izlyHome, liveActivities, notifications, oobeCompleted, roomsTab, sowesignHome] =
     await Promise.all([
-      secureStorage.get('adeid'),
+      // trousseau illisible : l'app s'ouvre quand même, l'edt est à reconfigurer
+      secureStorage.get('adeid').catch(() => null),
       storage.get('haptics'),
       storage.get('holidays'),
       storage.get('izlyHome'),
@@ -154,7 +155,7 @@ export function SettingsProvider({ initial, children }: { initial: Settings; chi
 
     async clearAllData() {
       // connexions aux services de l'ENT comprises
-      await Promise.all([
+      const results = await Promise.allSettled([
         secureStorage.remove('adeid'),
         storage.clear(),
         logoutIzly(),
@@ -169,6 +170,9 @@ export function SettingsProvider({ initial, children }: { initial: Settings; chi
       setHapticsEnabled(true);
       roomsTabEnabled = false;
       setSettings(DEFAULT_SETTINGS);
+      // un échec n'empêche pas le reste, mais il est signalé
+      const failure = results.find((result) => result.status === 'rejected');
+      if (failure) throw failure.reason;
     },
   };
 
