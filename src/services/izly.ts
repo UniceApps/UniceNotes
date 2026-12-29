@@ -1,6 +1,6 @@
 import { fetch as expoFetch } from 'expo/fetch';
 
-import { fromBase64, hmac, readP256PrivateKey, sha1, signP256, toBase64, toHex, utf8 } from '@/src/utils/ecdsa';
+import { fromBase64, hmac, readP256PrivateKey, sha1, signP256, toBase64, toHex, utf8Encode } from '@/src/utils/crypto';
 
 // api de l'app izly (crous), d'après ezly (literateink) et l'intégration de papillon
 
@@ -272,7 +272,7 @@ function otp(session: IzlySession): string {
     bytes[i] = counter & 255;
     counter >>= 8;
   }
-  return toBase64(hmac(sha1, fromBase64(session.seed), utf8(String.fromCharCode(...bytes))), true);
+  return toBase64(hmac(sha1, fromBase64(session.seed), utf8Encode(String.fromCharCode(...bytes))), true);
 }
 
 async function rest(url: string, init: RequestInit): Promise<Record<string, unknown>> {
@@ -380,7 +380,7 @@ export function izlyQrCode(session: IzlySession, now = new Date()): string {
     `${now.getUTCFullYear()}-${pad(now.getUTCMonth() + 1)}-${pad(now.getUTCDate())} ` +
     `${pad(now.getUTCHours())}:${pad(now.getUTCMinutes())}:${pad(now.getUTCSeconds())}`;
   const head = `AIZ;${session.userPublicId};${stamp};3`;
-  const mac = toHex(hmac(sha1, utf8(otp(session)), utf8(`${head}+${session.nsse}`)));
+  const mac = toHex(hmac(sha1, utf8Encode(otp(session)), utf8Encode(`${head}+${session.nsse}`)));
   const body = `${head};${mac};`;
-  return body + toBase64(signP256(utf8(body), readP256PrivateKey(session.qrCodePrivateKey)));
+  return body + toBase64(signP256(utf8Encode(body), readP256PrivateKey(session.qrCodePrivateKey)));
 }

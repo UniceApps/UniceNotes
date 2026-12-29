@@ -1,4 +1,4 @@
-import { utf8 } from './ecdsa';
+import { utf8Encode } from './crypto';
 
 // encodeur qr code en mode octets, d'après le générateur de project nayuki (mit)
 
@@ -160,7 +160,7 @@ function penalty(modules: boolean[][]): number {
 
 export function encodeQr(text: string, qrLevel: QrLevel = 'M'): QrMatrix {
   const level = LEVEL_INDEX[qrLevel];
-  const data = utf8(text);
+  const data = utf8Encode(text);
 
   let version = 1;
   for (; ; version++) {

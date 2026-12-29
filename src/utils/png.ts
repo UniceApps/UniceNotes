@@ -1,4 +1,4 @@
-import { toBase64 } from './ecdsa';
+import { toBase64 } from './crypto';
 
 // png 1 bit, encre noire sur fond transparent, sans compression (blocs deflate stockés)
 
