@@ -18,6 +18,7 @@ import { CalendarProvider } from '@/src/context/CalendarContext';
 import { loadSettings, SettingsProvider, type Settings } from '@/src/context/SettingsContext';
 import { loadAverageHistory, useAverageWidget } from '@/src/hooks/useAverageHistory';
 import { loadExams } from '@/src/hooks/useExams';
+import { loadHomeWidgets } from '@/src/hooks/useHomeWidgets';
 import { loadPinnedApps } from '@/src/hooks/usePinnedApps';
 import { loadUnicaAccount } from '@/src/hooks/useUnica';
 import { getNavigationTheme, loadThemePreference, useAppTheme } from '@/src/theme';
@@ -34,6 +35,7 @@ async function prepare(): Promise<Settings> {
     loadSettings(),
     loadThemePreference(),
     loadPinnedApps(),
+    loadHomeWidgets(),
     loadExams(),
     loadUnicaAccount(),
     loadAverageHistory(),

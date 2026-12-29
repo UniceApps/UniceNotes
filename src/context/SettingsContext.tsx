@@ -3,6 +3,7 @@ import { createContext, useContext, useState, type ReactNode } from 'react';
 import { OOBE_VERSION } from '@/src/constants/config';
 import { resetExams } from '@/src/hooks/useExams';
 import { logoutIzly } from '@/src/hooks/useIzly';
+import { resetHomeWidgets } from '@/src/hooks/useHomeWidgets';
 import { resetPinnedApps } from '@/src/hooks/usePinnedApps';
 import { signOutUnica } from '@/src/hooks/useUnica';
 import { clearCalendarCache } from '@/src/services/calendar-cache';
@@ -150,6 +151,7 @@ export function SettingsProvider({ initial, children }: { initial: Settings; chi
       clearCalendarCache();
       resetTheme();
       resetPinnedApps();
+      resetHomeWidgets();
       resetExams();
       setHapticsEnabled(true);
       roomsTabEnabled = false;

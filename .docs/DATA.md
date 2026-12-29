@@ -41,6 +41,7 @@ Unencrypted key-value storage for non-sensitive preferences.
 - `favoriteRooms`: ids of the pinned rooms (3 max)
 - `pinnedBuilding`: key of the free rooms tree level (campus, building, floor…) pinned at the top and opened by default (1 max)
 - `pinnedApps`: ids of the ENT services pinned to the home screen's quick access (3 max)
+- `homeWidgets`: order of the home screen widgets (`edt`, `izly`, `average`)
 - `exams`: ADE ids of the classes marked as exams (DS), reminded by a local notification 24 h before
 - `androidWidgetTimeline`: upcoming classes read by the Android widget
 - `averageHistory`: overall PronoteCampus average, one value per day and per grading period, recorded when the app loads the grades and kept for 90 days, drawn on the home screen, the Notes tab and the widget; removed on sign-out

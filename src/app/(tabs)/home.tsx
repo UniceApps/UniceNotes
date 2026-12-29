@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, RefreshControl } from 'react-native';
 
-import { useRouter } from 'expo-router';
-import { Text } from 'react-native-paper';
+import { useNavigation, useRouter } from 'expo-router';
+import { Button, Text } from 'react-native-paper';
 
 import { openUnicaLogin } from '@/src/components/unica/UnicaConsent';
 import { EntAppIcon } from '@/src/components/ent/EntAppIcon';
@@ -14,6 +14,7 @@ import { IzlyCard } from '@/src/components/home/IzlyCard';
 import { NextClassCard } from '@/src/components/home/NextClassCard';
 import { QuickAccess } from '@/src/components/home/QuickAccess';
 import { SetupCarousel, useDismissedSetups, type SetupInvite } from '@/src/components/home/SetupCarousel';
+import { WidgetSlot } from '@/src/components/home/WidgetSlot';
 import { useIzlyInvite } from '@/src/components/izly/IzlyInvite';
 import { openIzlyReconnect } from '@/src/components/izly/IzlyLinkPrompt';
 import { IzlyPaySheet, type IzlyPayHandle } from '@/src/components/izly/IzlyPaySheet';
@@ -24,6 +25,7 @@ import { Screen } from '@/src/components/ui/Screen';
 import { getEntApp } from '@/src/constants/ent';
 import { useSettings } from '@/src/context/SettingsContext';
 import { useAgenda } from '@/src/hooks/useAgenda';
+import { swapHomeWidgets, useHomeWidgets, type HomeWidgetId } from '@/src/hooks/useHomeWidgets';
 import { syncIzly, useIzly } from '@/src/hooks/useIzly';
 import { useServiceStatus } from '@/src/hooks/useServiceStatus';
 import { loadGrades, refreshGradesOnNewDay, useUnica } from '@/src/hooks/useUnica';
@@ -35,6 +37,7 @@ import { formatHolidayReminder } from '@/src/utils/holidays';
 
 export default function HomeScreen() {
   const router = useRouter();
+  const navigation = useNavigation();
   const theme = useAppTheme();
   const { holidays, izlyHome, roomsTab } = useSettings();
   const agenda = useAgenda();
@@ -47,6 +50,9 @@ export default function HomeScreen() {
   const izly = useIzly();
   // alertes de reconnexion masquées jusqu'au prochain lancement
   const [hiddenAlerts, setHiddenAlerts] = useState<string[]>([]);
+  const widgetOrder = useHomeWidgets();
+  // ordre des widgets modifiable seulement en mode réorganisation
+  const [editing, setEditing] = useState(false);
   // à l'heure du déjeuner, izly propose le qr code
   const lunch = isLunchTime(agenda.now);
 
@@ -61,6 +67,8 @@ export default function HomeScreen() {
     });
     return () => subscription.remove();
   }, []);
+
+  useEffect(() => navigation.addListener('blur', () => setEditing(false)), [navigation]);
 
   function openPay() {
     payRef.current?.open();
@@ -200,6 +208,43 @@ export default function HomeScreen() {
   const empty = !agenda.configured && !unica.pronote && !unica.profile && izly.loaded && !izly.session;
   const shownInvites = empty ? invites.filter((invite) => invite.tone === 'error') : invites;
 
+  const widgets: Record<HomeWidgetId, { title: string; content: ReactNode } | null> = {
+    edt: agenda.configured
+      ? {
+          title: 'Prochains cours',
+          content: <NextClassCard agenda={agenda} onOpen={openTimetable} onSetup={editEdt} onRetry={retry} />,
+        }
+      : null,
+    // sans compte, l'invitation est dans le carrousel
+    izly:
+      izlyHome && izly.session
+        ? {
+            title: 'Solde Izly',
+            content: <IzlyCard now={agenda.now} lunch={lunch} onOpen={openIzly} onPay={openPay} />,
+          }
+        : null,
+    // l'onglet notes masqué : pas de moyenne à ouvrir
+    average:
+      unica.pronote && !roomsTab
+        ? { title: 'Moyenne générale', content: <AverageCard onOpen={openGrades} /> }
+        : null,
+  };
+  const shownWidgets = widgetOrder.filter((id) => widgets[id] !== null);
+  const reordering = editing && shownWidgets.length > 1;
+
+  function toggleEditing() {
+    haptics(editing ? 'success' : 'light');
+    setEditing(!editing);
+  }
+
+  function swap(id: HomeWidgetId, neighbour: HomeWidgetId | undefined) {
+    if (!neighbour) return undefined;
+    return () => {
+      haptics('selection');
+      swapHomeWidgets(id, neighbour);
+    };
+  }
+
   const showOffline = agenda.configured && agenda.offline && agenda.classes.length > 0;
   const holiday = holidays ? formatHolidayReminder(agenda.now) : null;
   // seulement l'heure de synchro : les comptes sont dans les paramètres
@@ -257,13 +302,28 @@ export default function HomeScreen() {
 
       {empty && <EmptyHome onSetup={openOobe} />}
 
-      {agenda.configured && <NextClassCard agenda={agenda} onOpen={openTimetable} onSetup={editEdt} onRetry={retry} />}
+      {shownWidgets.map((id, index) => (
+        <WidgetSlot
+          key={id}
+          title={widgets[id]?.title ?? ''}
+          editing={reordering}
+          onUp={swap(id, shownWidgets[index - 1])}
+          onDown={swap(id, shownWidgets[index + 1])}
+        >
+          {widgets[id]?.content}
+        </WidgetSlot>
+      ))}
 
-      {/* sans compte, l'invitation est dans le carrousel */}
-      {izlyHome && izly.session && <IzlyCard now={agenda.now} lunch={lunch} onOpen={openIzly} onPay={openPay} />}
-
-      {/* l'onglet notes masqué : pas de moyenne à ouvrir */}
-      {unica.pronote && !roomsTab && <AverageCard onOpen={openGrades} />}
+      {shownWidgets.length > 1 && (
+        <Button
+          mode={reordering ? 'contained-tonal' : 'text'}
+          icon={reordering ? 'check' : 'swap-vertical'}
+          style={{ alignSelf: 'center', marginVertical: -8 }}
+          onPress={toggleEditing}
+        >
+          {reordering ? 'Terminer' : 'Réorganiser'}
+        </Button>
+      )}
 
       {footer && (
         <Text variant="bodySmall" style={{ textAlign: 'center', color: theme.colors.onSurfaceVariant }}>

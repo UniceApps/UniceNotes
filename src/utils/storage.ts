@@ -19,6 +19,7 @@ export type StorageKey =
   | 'favoriteRooms'
   | 'pinnedBuilding'
   | 'pinnedApps'
+  | 'homeWidgets'
   | 'exams'
   | 'androidWidgetTimeline'
   | 'averageHistory'
