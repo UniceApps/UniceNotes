@@ -48,13 +48,18 @@ export async function openNativeApp(id: string): Promise<boolean> {
   );
 }
 
+// écran de l'app pour ce service, null s'il n'en a pas ou si l'onglet notes est remplacé par les salles libres
+export function getEntAppScreen(id: string) {
+  const screen = getEntApp(id)?.screen ?? null;
+  return screen === '/grades' && isGradesTabHidden() ? null : screen;
+}
+
 // service de l'ENT : écran de l'app, app native ou navigateur de l'onglet ENT ; from : onglet retrouvé à la fermeture ;
 // outside : saute l'écran de l'app (hors ligne sans compte, sa connexion ne peut pas aboutir)
 export async function openEntApp(id: string, from?: 'home', outside = false): Promise<void> {
   haptics('light');
-  const screen = getEntApp(id)?.screen;
-  // onglet notes remplacé par les salles libres : app native ou navigateur
-  if (screen && !outside && !(screen === '/grades' && isGradesTabHidden())) {
+  const screen = getEntAppScreen(id);
+  if (screen && !outside) {
     router.push(screen);
     return;
   }

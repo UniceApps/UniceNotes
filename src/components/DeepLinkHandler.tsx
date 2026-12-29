@@ -11,7 +11,7 @@ import { useSettings } from '@/src/context/SettingsContext';
 import { usePinnedApps } from '@/src/hooks/usePinnedApps';
 import { handleAppIntents, publishEntApps } from '@/src/services/app-intents';
 import { addReminderTapListener } from '@/src/services/reminders';
-import { openNativeApp } from '@/src/utils/browser';
+import { getEntAppScreen, openNativeApp } from '@/src/utils/browser';
 import { emitDeepLink, parseDeepLink, peekDeepLink, subscribeDeepLink, takeDeepLink } from '@/src/utils/deeplink';
 import { showTimetableCourse, showTimetableToday } from '@/src/utils/timetable';
 
@@ -97,12 +97,12 @@ export function DeepLinkHandler() {
 
     // seulement un service du catalogue, jamais une adresse venue du lien ; son écran ou son app native en priorité
     const openApp = (id: string) => {
-      const app = getEntApp(id);
-      if (!app || (pathname === '/ent/browser' && currentApp === id)) return;
-      if (app.screen) {
-        if (pathname !== app.screen) {
+      if (!getEntApp(id) || (pathname === '/ent/browser' && currentApp === id)) return;
+      const screen = getEntAppScreen(id);
+      if (screen) {
+        if (pathname !== screen) {
           reset();
-          router.push(app.screen);
+          router.push(screen);
         }
         return;
       }
