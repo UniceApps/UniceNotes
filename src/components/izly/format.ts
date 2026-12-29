@@ -14,6 +14,6 @@ export function formatIzlyStatus(izly: IzlyState, now: Date, expiryShown = false
   const at = izly.syncedAt ?? izly.balance?.updatedAt;
   if (izly.expired && !expiryShown) return 'Session expirée, reconnecte-toi';
   if (izly.expired) return at ? `Dernière mise à jour ${formatSyncTime(at, now)}` : '';
-  if (izly.error) return at ? `Hors ligne · solde ${formatSyncTime(at, now)}` : 'Hors ligne';
+  if (izly.error) return at ? `Non actualisé · solde ${formatSyncTime(at, now)}` : 'Solde indisponible';
   return at ? `Mis à jour ${formatSyncTime(at, now)}` : '';
 }

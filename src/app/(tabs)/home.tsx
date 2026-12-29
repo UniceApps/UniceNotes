@@ -132,8 +132,8 @@ export default function HomeScreen() {
 
   function refresh() {
     haptics('medium');
-    agenda.refresh();
-    syncIzly();
+    if (agenda.configured) agenda.refresh();
+    if (izlyHome) syncIzly();
     if (sowesignHome) syncSoWeSign();
     if (unica.pronote) loadGrades();
   }
@@ -283,7 +283,7 @@ export default function HomeScreen() {
       tab
       header={<HomeHeader now={agenda.now} onAccounts={openAccounts} onSettings={openSettings} />}
       refreshControl={
-        agenda.configured ? (
+        agenda.configured || unica.pronote || izly.session || sowesign.session ? (
           <RefreshControl
             refreshing={agenda.refreshing}
             onRefresh={refresh}
