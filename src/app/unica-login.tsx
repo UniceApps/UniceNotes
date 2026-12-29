@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { BottomSheetModalProvider, type BottomSheetModal } from '@gorhom/bottom-sheet';
-import { useRouter } from 'expo-router';
+import { useNavigation, useRouter } from 'expo-router';
 import { ActivityIndicator, Button, Icon, ProgressBar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent, type WebViewNavigation } from 'react-native-webview';
@@ -32,6 +32,7 @@ function hostOf(url: string | undefined): string {
 // connexion par la page officielle du cas de l'université, pour pronotecampus puis les infos du compte
 export default function UnicaLoginScreen() {
   const router = useRouter();
+  const navigation = useNavigation();
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const { adeid, setAdeid } = useSettings();
@@ -54,6 +55,11 @@ export default function UnicaLoginScreen() {
   const [nav, setNav] = useState<WebViewNavigation>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // fermé pendant la connexion : le retour fermerait l'écran d'en dessous
+  function close() {
+    if (navigation.isFocused()) router.back();
+  }
 
   // ticketUrl null : le cas refuse pronotecampus à ce compte, il reste le compte et l'edt
   async function finish(ticketUrl: string | null) {
@@ -92,12 +98,12 @@ export default function UnicaLoginScreen() {
           title: 'PronoteCampus',
           message: warning,
           icon: 'school-outline',
-          buttons: [{ text: 'OK', onPress: () => router.back() }],
+          buttons: [{ text: 'OK', onPress: close }],
         });
         return;
       }
       haptics('success');
-      router.back();
+      close();
     } catch (e) {
       haptics('error');
       setError(e instanceof PronoteError ? e.message : 'Connexion impossible, réessaie plus tard.');

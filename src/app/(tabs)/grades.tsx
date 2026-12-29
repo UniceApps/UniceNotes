@@ -54,7 +54,7 @@ export default function GradesScreen() {
 
   function refresh() {
     haptics('medium');
-    loadGrades(grades?.period?.id);
+    loadGrades();
   }
 
   function selectPeriod(id: string) {

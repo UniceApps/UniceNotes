@@ -49,6 +49,8 @@ let account: PronoteAccount | null = null;
 let session: PronoteSession | null = null;
 // une seule connexion à la fois : le jeton ne sert qu'une fois
 let connecting: Promise<PronoteSession> | null = null;
+// change à chaque déconnexion : une réponse arrivée après n'est pas gardée
+let epoch = 0;
 // dernier chargement réussi des notes
 let gradesLoadedAt: number | null = null;
 const listeners = new Set<() => void>();
@@ -116,18 +118,27 @@ function toError(error: unknown): UnicaState['error'] {
 function connect(): Promise<PronoteSession> {
   const current = account;
   if (!current?.token) return Promise.reject(new PronoteError('credentials', 'Reconnecte-toi avec ton compte UniCA.'));
-  connecting ??= loginWithToken(current, save)
-    .then((fresh) => (session = fresh))
+  if (connecting) return connecting;
+  const started = epoch;
+  const keep = async (next: PronoteAccount) => {
+    if (started === epoch) await save(next);
+  };
+  const attempt = loginWithToken(current, keep)
+    .then((fresh) => {
+      if (started === epoch) session = fresh;
+      return fresh;
+    })
     .catch(async (error) => {
       // jeton refusé : plus d'essai jusqu'à la prochaine connexion, chaque refus rapproche du blocage du compte
-      if (error instanceof PronoteError && error.kind === 'credentials') await save({ ...current, token: '' });
+      if (error instanceof PronoteError && error.kind === 'credentials') await keep({ ...current, token: '' });
       throw error;
     })
     .finally(() => {
-      connecting = null;
+      if (connecting === attempt) connecting = null;
       saveJournal();
     });
-  return connecting;
+  connecting = attempt;
+  return attempt;
 }
 
 export interface UnicaSignIn {
@@ -162,7 +173,7 @@ export async function signInUnica(
     // autre étudiant : l'historique de la moyenne n'est pas le sien
     if (result?.name && state.name && result.name !== state.name) await clearAverageHistory();
     // refus du compte, pas une panne : plus d'invitation à connecter pronotecampus
-    const unavailable = !result && !(pronoteError instanceof PronoteError && pronoteError.kind === 'network');
+    const unavailable = !result && pronoteError instanceof PronoteError && pronoteError.kind === 'unavailable';
     await (unavailable ? storage.set('pronoteUnavailable', '1') : storage.remove('pronoteUnavailable')).catch(() => {});
     emit({
       profile: next,
@@ -186,8 +197,10 @@ export async function signInUnica(
 }
 
 export async function signOutUnica(): Promise<void> {
+  epoch++;
   account = null;
   session = null;
+  connecting = null;
   gradesLoadedAt = null;
   emit(EMPTY);
   await Promise.all([
@@ -222,6 +235,7 @@ async function previousWithGrades(current: PronoteSession, grades: PronoteGrades
 // notes de la période choisie, sinon la période en cours ; une session expirée est rouverte une fois
 export async function loadGrades(requested?: string): Promise<void> {
   if (!account || state.loading) return;
+  const started = epoch;
   emit({ loading: true, error: null });
   try {
     const pinned = requested ? null : await storage.get('pronotePeriod').catch(() => null);
@@ -230,32 +244,32 @@ export async function loadGrades(requested?: string): Promise<void> {
       const grades = await fetchGrades(current, periodId, known);
       // choix automatique seulement, jamais un semestre choisi à la main
       const auto = !requested && grades.period?.id !== pinned && grades.period?.current;
-      return auto && !grades.subjects.length && grades.average === null
-        ? previousWithGrades(current, grades)
-        : grades;
+      return auto && !grades.subjects.length && grades.average === null ? previousWithGrades(current, grades) : grades;
     };
     const reused = session !== null;
+    let grades: PronoteGrades;
     try {
       // session déjà ouverte : les périodes connues évitent de les redemander
-      emit({ grades: await load(session ?? (await connect()), reused ? state.grades?.periods : undefined) });
+      grades = await load(session ?? (await connect()), reused ? state.grades?.periods : undefined);
     } catch (error) {
-      if (!reused || (error instanceof PronoteError && error.kind === 'credentials')) throw error;
+      if (started !== epoch || !reused || (error instanceof PronoteError && error.kind === 'credentials')) throw error;
       session = null;
-      emit({ grades: await load(await connect()) });
+      grades = await load(await connect());
     }
     // déconnexion pendant le chargement : rien n'est gardé
-    if (account && state.grades) {
-      gradesLoadedAt = Date.now();
-      recordAverage(state.grades);
-    }
+    if (started !== epoch) return;
+    emit({ grades });
+    gradesLoadedAt = Date.now();
+    recordAverage(grades);
     // période disparue (nouvelle année) : retour à la période en cours
-    if (pinned && state.grades?.period?.id !== pinned) storage.remove('pronotePeriod').catch(() => {});
+    if (pinned && grades.period?.id !== pinned) storage.remove('pronotePeriod').catch(() => {});
   } catch (error) {
+    if (started !== epoch) return;
     // jeton refusé : la session de l'app n'existe plus, il faut repasser par le cas
     if (error instanceof PronoteError && error.kind === 'credentials') session = null;
     emit({ error: toError(error) });
   } finally {
-    emit({ loading: false });
+    if (started === epoch) emit({ loading: false });
   }
 }
 

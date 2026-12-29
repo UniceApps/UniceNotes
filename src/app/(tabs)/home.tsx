@@ -135,7 +135,7 @@ export default function HomeScreen() {
     agenda.refresh();
     syncIzly();
     if (sowesignHome) syncSoWeSign();
-    if (unica.pronote) loadGrades(unica.grades?.period?.id);
+    if (unica.pronote) loadGrades();
   }
 
   function retry() {
