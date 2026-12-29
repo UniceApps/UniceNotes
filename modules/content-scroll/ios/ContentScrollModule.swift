@@ -1,11 +1,18 @@
 import ExpoModulesCore
 import UIKit
+import WebKit
 
 public class ContentScrollModule: Module {
   public func definition() -> ModuleDefinition {
     Name("ContentScroll")
 
     View(ContentScrollMarkerView.self) {}
+
+    View(WebViewInsetView.self) {
+      Prop("obscuredBottom") { (view: WebViewInsetView, bottom: Double) in
+        view.obscuredBottom = bottom
+      }
+    }
   }
 }
 
@@ -51,6 +58,41 @@ final class ContentScrollMarkerView: ExpoView {
         return controller
       }
       responder = current.next
+    }
+    return nil
+  }
+}
+
+// repère à côté d'une WebView : ses éléments fixes restent au-dessus de la barre d'onglets (iOS 26)
+final class WebViewInsetView: ExpoView {
+  var obscuredBottom: Double = 0 {
+    didSet { apply() }
+  }
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    // la WKWebView est créée quand sa vue entre dans la fenêtre
+    DispatchQueue.main.async { [weak self] in self?.apply() }
+  }
+
+  private func apply() {
+    guard #available(iOS 26.0, *), window != nil, let parent = superview, let webView = findWebView(in: parent) else {
+      return
+    }
+    // transparente par défaut dans react-native-webview : opaque, WebKit prolonge le fond de la page sous la barre
+    webView.isOpaque = true
+    webView.scrollView.backgroundColor = nil
+    webView.obscuredContentInsets = UIEdgeInsets(top: 0, left: 0, bottom: max(0, obscuredBottom), right: 0)
+  }
+
+  private func findWebView(in view: UIView) -> WKWebView? {
+    if let webView = view as? WKWebView {
+      return webView
+    }
+    for child in view.subviews {
+      if let webView = findWebView(in: child) {
+        return webView
+      }
     }
     return nil
   }

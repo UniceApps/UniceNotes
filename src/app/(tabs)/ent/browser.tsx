@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewNavigation } from 'react-native-webview';
 import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
 
+import { WEB_VIEW_INSET_SUPPORTED, WebViewInset } from '@/modules/content-scroll';
 import { BrowserError } from '@/src/components/browser/BrowserError';
 import { EntAppIcon } from '@/src/components/ent/EntAppIcon';
 import { HeaderButton } from '@/src/components/ui/ScreenHeader';
@@ -86,7 +87,7 @@ function Browser({ app, fromHome, onClose }: { app: EntApp; fromHome: boolean; o
   const title = nav?.title && !isWebViewUrl(nav.title) ? nav.title : app.label;
 
   return (
-    <View style={{ flex: 1, paddingBottom: tabBarInset, backgroundColor: c.background }}>
+    <View style={{ flex: 1, paddingBottom: WEB_VIEW_INSET_SUPPORTED ? 0 : tabBarInset, backgroundColor: c.background }}>
       {/* sans historique, le glissement depuis le bord revient à la liste ; ouvert depuis l'accueil, seule la croix ferme */}
       <Stack.Screen options={{ gestureEnabled: !canGoBack && !fromHome }} />
       <View style={{ paddingTop: insets.top, backgroundColor: c.elevation.level2 }}>
@@ -146,6 +147,8 @@ function Browser({ app, fromHome, onClose }: { app: EntApp; fromHome: boolean; o
         )}
         // pas de voile pendant un rechargement
         renderLoading={() => <View />}
+        // la page passe sous la barre d'onglets d'iOS ; automatic ignore les pages qui ne défilent pas
+        contentInsetAdjustmentBehavior="always"
         allowsBackForwardNavigationGestures
         pullToRefreshEnabled
         refreshControlLightMode={theme.dark}
@@ -157,6 +160,7 @@ function Browser({ app, fromHome, onClose }: { app: EntApp; fromHome: boolean; o
         style={{ flex: 1, backgroundColor: c.background }}
         containerStyle={{ backgroundColor: c.background }}
       />
+      <WebViewInset obscuredBottom={tabBarInset} />
     </View>
   );
 }
