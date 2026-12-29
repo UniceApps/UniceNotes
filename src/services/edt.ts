@@ -14,21 +14,50 @@ const MAX_RESULTS = 50;
 // suffixe ADE d'un emploi du temps de cursus (VET)
 export const PROGRAM_SUFFIX = '-VET';
 
+// retire les cours illisibles : une seule ligne invalide fait échouer la lecture de tout le calendrier
+function dropBrokenEvents(ics: string): string {
+  return ics.replace(/^BEGIN:VEVENT\r?\n[\s\S]*?^END:VEVENT\r?\n/gm, (block) => {
+    try {
+      ICAL.parse(`BEGIN:VCALENDAR\r\n${block}END:VCALENDAR`);
+      return block;
+    } catch {
+      return '';
+    }
+  });
+}
+
+function parseIcs(ics: string) {
+  try {
+    return ICAL.parse(ics);
+  } catch {
+    // réponse coupée ou qui n'est pas un calendrier : échoue encore ici
+    return ICAL.parse(dropBrokenEvents(ics));
+  }
+}
+
+function toCalendarEvent(vevent: InstanceType<typeof ICAL.Component>, index: number): CalendarEvent | null {
+  try {
+    const event = new ICAL.Event(vevent);
+    return {
+      id: event.uid ?? String(index),
+      title: event.summary?.trim() ?? '',
+      room: event.location?.trim() ?? '',
+      notes: event.description?.trim() ?? '',
+      start: { dateTime: event.startDate.toJSDate().toISOString() },
+      end: { dateTime: event.endDate.toJSDate().toISOString() },
+    };
+  } catch {
+    // date absente ou invalide : ce cours seulement est ignoré
+    return null;
+  }
+}
+
 function parseCalendar(ics: string): CalendarEvent[] | null {
   try {
-    const calendar = new ICAL.Component(ICAL.parse(ics));
-    return calendar.getAllSubcomponents('vevent').map((vevent, index) => {
-      const event = new ICAL.Event(vevent);
-      const title = event.summary?.trim() ?? '';
-      return {
-        id: event.uid ?? String(index),
-        title,
-        room: event.location?.trim() ?? '',
-        notes: event.description?.trim() ?? '',
-        start: { dateTime: event.startDate.toJSDate().toISOString() },
-        end: { dateTime: event.endDate.toJSDate().toISOString() },
-      };
-    });
+    const events = new ICAL.Component(parseIcs(ics)).getAllSubcomponents('vevent').map(toCalendarEvent);
+    const valid = events.filter((event) => event !== null);
+    // aucun cours lisible : un échec, pas un edt vide
+    return valid.length === 0 && /^BEGIN:VEVENT/m.test(ics) ? null : valid;
   } catch {
     return null;
   }
@@ -53,11 +82,7 @@ export async function fetchCalendar(code: string): Promise<CalendarEvent[] | nul
 }
 
 function normalize(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[‘’]/g, "'")
-    .toLowerCase();
+  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[‘’]/g, "'").toLowerCase();
 }
 
 async function fetchPrograms(projectId: string, signal: AbortSignal): Promise<ProgramEntry[] | null> {

@@ -121,6 +121,7 @@ export function TimetableScreen({ tempCode }: { tempCode: string | null }) {
     [tab, linkedHash, events],
   );
   const linkedStart = linked?.start.dateTime ?? null;
+  const { offline, reload: retryLinked } = calendar;
 
   // couleurs des cours tirées du thème ; DS marqués dans l'onglet seulement ; fériés en tête de journée
   const calendarEvents = useMemo(
@@ -226,8 +227,28 @@ export function TimetableScreen({ tempCode }: { tempCode: string | null }) {
     if (presentedHash.current === linkedHash) return;
     if (!linkedStart) {
       if (loading) return;
-      clearTimetableCourse();
       haptics('warning');
+      // ade injoignable : le cours existe peut-être, le lien est gardé pour réessayer
+      if (offline) {
+        presentedHash.current = linkedHash;
+        showAlert({
+          title: 'ADE indisponible',
+          message: "Impossible de retrouver ce cours pour le moment : ton emploi du temps n'a pas pu être mis à jour.",
+          icon: 'wifi-off',
+          buttons: [
+            { text: 'Plus tard', style: 'cancel', onPress: clearTimetableCourse },
+            {
+              text: 'Réessayer',
+              onPress: () => {
+                presentedHash.current = null;
+                retryLinked();
+              },
+            },
+          ],
+        });
+        return;
+      }
+      clearTimetableCourse();
       showAlert({
         title: 'Cours introuvable',
         message: "Ce cours n'est pas (ou plus) dans ton emploi du temps.",
@@ -243,7 +264,7 @@ export function TimetableScreen({ tempCode }: { tempCode: string | null }) {
       courseDate.current = date;
     }
     sheetRef.current?.present();
-  }, [tab, linkedHash, linkedStart, loading]);
+  }, [tab, linkedHash, linkedStart, loading, offline, retryLinked]);
 
   // remplace l'edt enregistré par l'edt temporaire, ou l'ajoute s'il n'y en a pas
   function adoptTemporary() {
