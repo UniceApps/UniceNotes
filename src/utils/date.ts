@@ -2,6 +2,7 @@ export const MINUTE_MS = 60 * 1000;
 export const DAY_MS = 24 * 60 * MINUTE_MS;
 
 const DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const SHORT_DAYS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
 const MONTHS = [
   'janvier',
   'février',
@@ -17,7 +18,20 @@ const MONTHS = [
   'décembre',
 ];
 
-const SHORT_MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const SHORT_MONTHS = [
+  'janv.',
+  'févr.',
+  'mars',
+  'avr.',
+  'mai',
+  'juin',
+  'juil.',
+  'août',
+  'sept.',
+  'oct.',
+  'nov.',
+  'déc.',
+];
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -90,6 +104,13 @@ export function formatDay(date: Date, now: Date): string {
   if (days === 1) return 'Demain';
   if (days > 1 && days < 7) return capitalize(DAYS[date.getDay()]);
   return formatLongDate(date);
+}
+
+// widgets : vide aujourd'hui, « Lun. », « 5 janv. » au-delà d'une semaine
+export function formatShortDay(date: Date, now: Date): string {
+  const days = daysBetween(now, date);
+  if (days <= 0) return '';
+  return days < 7 ? capitalize(SHORT_DAYS[date.getDay()]) : formatDayMonth(date);
 }
 
 // « à 18:02 », « le 30/09 à 18:02 »

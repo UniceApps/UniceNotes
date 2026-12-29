@@ -25,6 +25,9 @@ const NextClassWidget = (props: NextClassWidgetProps, env: WidgetEnvironment) =>
   // toucher le widget ouvre l'EDT (lien profond unicenotes://edt, voir utils/deeplink.ts)
   const openEdt = [widgetURL('unicenotes://edt')];
 
+  // « Lun. 08:00 », l'heure seule aujourd'hui
+  const startLabel = (c: WidgetClass) => (c.day ? `${c.day} ${c.startTime}` : c.startTime);
+
   // écran verrouillé : prochain cours seulement
   if (family === 'accessoryInline' || family === 'accessoryRectangular' || family === 'accessoryCircular') {
     const next = props?.configured === true ? props.courses?.[0] : undefined;
@@ -37,7 +40,7 @@ const NextClassWidget = (props: NextClassWidgetProps, env: WidgetEnvironment) =>
     const room = next ? next.room.replace(/^salle\s+/i, '') : '';
 
     if (family === 'accessoryInline') {
-      return <Text modifiers={openEdt}>{next ? `${next.startTime} · ${room || next.title}` : status}</Text>;
+      return <Text modifiers={openEdt}>{next ? `${startLabel(next)} · ${room || next.title}` : status}</Text>;
     }
 
     if (family === 'accessoryCircular') {
@@ -45,7 +48,11 @@ const NextClassWidget = (props: NextClassWidgetProps, env: WidgetEnvironment) =>
         <ZStack modifiers={openEdt}>
           <AccessoryWidgetBackground />
           <VStack spacing={1}>
-            <Image systemName={next ? 'graduationcap.fill' : 'calendar'} size={13} />
+            {next?.day ? (
+              <Text modifiers={[font({ size: 10 }), lineLimit(1)]}>{next.day}</Text>
+            ) : (
+              <Image systemName={next ? 'graduationcap.fill' : 'calendar'} size={13} />
+            )}
             {next ? (
               <Text modifiers={[font({ size: 13, weight: 'semibold' }), monospacedDigit()]}>{next.startTime}</Text>
             ) : null}
@@ -66,7 +73,7 @@ const NextClassWidget = (props: NextClassWidgetProps, env: WidgetEnvironment) =>
         </HStack>
         {next ? (
           <>
-            <Text modifiers={[font({ size: 13 }), monospacedDigit()]}>{`${next.startTime} – ${next.endTime}`}</Text>
+            <Text modifiers={[font({ size: 13 }), monospacedDigit()]}>{`${startLabel(next)} – ${next.endTime}`}</Text>
             <Text modifiers={[font({ size: 13 }), lineLimit(1)]}>{next.room || 'Salle non précisée'}</Text>
           </>
         ) : null}
@@ -101,7 +108,7 @@ const NextClassWidget = (props: NextClassWidgetProps, env: WidgetEnvironment) =>
     <VStack alignment="leading" spacing={3}>
       {c.startTime ? (
         <Text modifiers={[font({ size: 12 }), foregroundStyle('secondary')]}>
-          {c.startTime} – {c.endTime}
+          {startLabel(c)} – {c.endTime}
         </Text>
       ) : null}
       <HStack alignment="center" spacing={7} modifiers={[fixedSize({ horizontal: false, vertical: true })]}>
@@ -123,7 +130,7 @@ const NextClassWidget = (props: NextClassWidgetProps, env: WidgetEnvironment) =>
       <VStack alignment="leading" spacing={1}>
         <Text modifiers={[font({ size: 13, weight: 'semibold' }), lineLimit(1)]}>{c.title}</Text>
         <Text modifiers={[font({ size: 11 }), foregroundStyle('secondary'), lineLimit(2)]}>
-          {c.startTime} · {c.room || 'Salle non précisée'}
+          {startLabel(c)} · {c.room || 'Salle non précisée'}
         </Text>
       </VStack>
     </HStack>

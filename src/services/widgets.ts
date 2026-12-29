@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import type { CalendarEvent, ClassActivityProps, WidgetClass, WidgetTimelineEntry } from '@/src/types';
 import { getCourseAccents, getPrimaryAccents } from '@/src/theme';
 import { buildCurve } from '@/src/utils/curve';
-import { DAY_MS, MINUTE_MS, formatClock } from '@/src/utils/date';
+import { DAY_MS, MINUTE_MS, formatClock, formatShortDay } from '@/src/utils/date';
 import { formatAverage, formatTrend } from '@/src/utils/grades';
 import { storage } from '@/src/utils/storage';
 import { AverageWidgetInstance } from '@/src/widgets/AverageWidget';
@@ -29,10 +29,12 @@ function upcoming(events: CalendarEvent[], now: Date): CalendarEvent[] {
   return events.filter((e) => endOf(e) > now).sort((a, b) => startOf(a).getTime() - startOf(b).getTime());
 }
 
-function toWidgetClass(event: CalendarEvent, themeId: string): WidgetClass {
+function toWidgetClass(event: CalendarEvent, themeId: string, now: Date): WidgetClass {
+  const day = formatShortDay(startOf(event), now);
   return {
     title: event.title,
     room: event.room,
+    ...(day ? { day } : {}),
     startTime: formatClock(startOf(event)),
     endTime: formatClock(endOf(event)),
     ...getCourseAccents(themeId, event.title),
@@ -40,7 +42,7 @@ function toWidgetClass(event: CalendarEvent, themeId: string): WidgetClass {
   };
 }
 
-// une entrée maintenant puis à chaque fin de cours ; null : edt non configuré, undefined : pas encore téléchargé
+// une entrée maintenant, à chaque fin de cours et au matin des jours de cours ; null : edt non configuré, undefined : pas encore téléchargé
 function buildWidgetTimeline(
   events: CalendarEvent[] | null | undefined,
   themeId: string,
@@ -53,17 +55,26 @@ function buildWidgetTimeline(
     future
       .filter((e) => endOf(e) > date)
       .slice(0, 3)
-      .map((e) => toWidgetClass(e, themeId));
+      .map((e) => toWidgetClass(e, themeId, date));
 
   const cutoff = now.getTime() + TIMELINE_SPAN_MS;
-  const ends = future.map((e) => endOf(e).getTime()).filter((ms) => ms > now.getTime() && ms <= cutoff);
+  const ends = [...new Set(future.map((e) => endOf(e).getTime()))].sort((a, b) => a - b);
+  // après les 3 jours, les 2 cours suivants sont déjà connus
+  const kept = ends.filter((ms) => ms <= cutoff).length + 2;
 
-  return [now.getTime(), ...new Set(ends)]
+  const last = ends[kept] ?? Infinity;
+  // à minuit, le jour disparaît devant les cours devenus ceux d'aujourd'hui
+  const mornings = future.map((e) => startOf(e).setHours(0, 0, 0, 0)).filter((ms) => ms > now.getTime() && ms < last);
+
+  const entries: WidgetTimelineEntry[] = [...new Set([now.getTime(), ...ends.slice(0, kept), ...mornings])]
     .sort((a, b) => a - b)
     .map((ms) => {
       const date = new Date(ms);
       return { date, props: { courses: coursesAt(date), configured: true } };
     });
+  // app jamais rouverte : le widget demande de l'ouvrir au lieu de garder un cours terminé
+  if (ends.length > kept) entries.push({ date: new Date(last), props: { courses: [], configured: undefined } });
+  return entries;
 }
 
 // cours en cours ou qui commence bientôt, null sinon

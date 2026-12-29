@@ -65,11 +65,19 @@ function Header({ palette }: { palette: Palette }) {
   return <TextWidget text="UniceNotes" style={{ fontSize: 12, color: palette.accent, fontWeight: '500' }} />;
 }
 
+// « Lun. 08:00 », l'heure seule aujourd'hui
+const startLabel = (c: WidgetClass) => (c.day ? `${c.day} ${c.startTime}` : c.startTime);
+
 function MainCourse({ course, palette, compact }: { course: WidgetClass; palette: Palette; compact: boolean }) {
-  const time = compact ? `${course.startTime}–${course.endTime}` : `${course.startTime} – ${course.endTime}`;
+  const time = compact ? `${startLabel(course)}–${course.endTime}` : `${startLabel(course)} – ${course.endTime}`;
   return (
     <FlexWidget style={{ flexDirection: 'column', width: 'match_parent' }}>
-      <TextWidget text={time} maxLines={1} style={{ fontSize: 12, color: palette.secondary, marginBottom: 3 }} />
+      <TextWidget
+        text={time}
+        maxLines={1}
+        truncate="END"
+        style={{ fontSize: 12, color: palette.secondary, marginBottom: 3 }}
+      />
       <FlexWidget style={{ flexDirection: 'row', width: 'match_parent', alignItems: 'center' }}>
         <FlexWidget
           style={{
@@ -113,7 +121,7 @@ function NextCourse({ course, palette }: { course: WidgetClass; palette: Palette
           style={{ fontSize: 13, fontWeight: '600', color: palette.text }}
         />
         <TextWidget
-          text={`${course.startTime} · ${course.room || 'Salle non précisée'}`}
+          text={`${startLabel(course)} · ${course.room || 'Salle non précisée'}`}
           maxLines={1}
           truncate="END"
           style={{ fontSize: 11, color: palette.secondary }}
@@ -248,7 +256,7 @@ function StripWidget({ props, palette }: { props: NextClassWidgetProps; palette:
           />
           <FlexWidget style={{ flexDirection: 'column', flex: 1 }}>
             <TextWidget
-              text={`${course.startTime} · ${course.room.replace(/^salle\s+/i, '') || 'Salle ?'}`}
+              text={`${startLabel(course)} · ${course.room.replace(/^salle\s+/i, '') || 'Salle ?'}`}
               maxLines={1}
               truncate="END"
               style={{ fontSize: 13, fontWeight: '700', color: palette.text }}

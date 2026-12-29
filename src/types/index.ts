@@ -31,6 +31,8 @@ export interface AdeProgram {
 export interface WidgetClass {
   title: string;
   room: string;
+  // « Lun. », absent si le cours est aujourd'hui
+  day?: string;
   startTime: string;
   endTime: string;
   // accents du cours dans le thème choisi, en clair et en sombre
