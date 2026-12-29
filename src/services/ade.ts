@@ -60,24 +60,29 @@ async function fetchProjects(signal: AbortSignal): Promise<AdeProject[] | null> 
 }
 
 let projectsRequest: Promise<AdeProject[] | null> | null = null;
+let projectsYear: number | null = null;
 
 async function readSavedProjects(): Promise<AdeProject[] | null> {
   try {
     const saved = JSON.parse((await storage.get('adeProjects')) ?? 'null');
     const fresh = typeof saved?.savedAt === 'number' && Date.now() - saved.savedAt < PROJECTS_MAX_AGE_MS;
-    return fresh && Array.isArray(saved.projects) && saved.projects.length > 0 ? saved.projects : null;
+    // enregistrés avant la création du projet de la nouvelle année : à redemander
+    return fresh && Array.isArray(saved.projects) && pickAutoProject(saved.projects) ? saved.projects : null;
   } catch {
     return null;
   }
 }
 
-// enregistrés une semaine, gardés le temps de la session de l'app, redemandés après un échec
+// enregistrés une semaine, gardés le temps de la session de l'app, redemandés après un échec ou sans projet de l'année
 function getProjects(): Promise<AdeProject[] | null> {
+  // app restée ouverte au changement d'année scolaire
+  if (projectsYear !== getAcademicYear()) projectsRequest = null;
+  projectsYear = getAcademicYear();
   projectsRequest ??= readSavedProjects().then(async (saved) => {
     if (saved) return saved;
     const projects = await withTimeout(PROJECTS_TIMEOUT_MS, fetchProjects);
     if (projects) storage.set('adeProjects', JSON.stringify({ savedAt: Date.now(), projects })).catch(() => {});
-    else projectsRequest = null;
+    if (!projects || !pickAutoProject(projects)) projectsRequest = null;
     return projects;
   });
   return projectsRequest;
