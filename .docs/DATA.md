@@ -1,6 +1,6 @@
 # Data guide
 
-Everything stays on the device: UniceNotes has no server of its own and never uploads personal data.
+Accounts, grades and timetables stay on the device: UniceNotes never uploads them to a server of its own. See [Network](#network) for what leaves it.
 All keys are listed in `src/utils/storage.ts`.
 
 ## SecureStore
@@ -9,7 +9,7 @@ All keys are listed in `src/utils/storage.ts`.
   <img src="https://docs.expo.dev/static/images/packages/expo-secure-store.png" alt="SecureStore" width="50"/>
 </p>
 
-Encrypted storage backed by the iOS Keychain / Android Keystore. On iOS the items stay on the device (`AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`: no backup, no transfer to a new iPhone) and are wiped on the first launch after a reinstall. Signing out of UniCA also clears the cookies and storage of every WebView (CAS, ENT services).
+Encrypted storage backed by the iOS Keychain / Android Keystore. On iOS the items stay on the device (`AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`: no backup, no transfer to a new iPhone) and are wiped on the first launch after a reinstall. Signing out of UniCA or SoWeSign also clears the cookies and storage of every WebView (CAS, ENT services).
 
 - `adeid`: ADE timetable code, either a student number or a program id ending with `-VET`
 - `pronote`: PronoteCampus account (login, single-use app token renewed at each sign-in, device id, browser id, name); the password is typed on the university CAS page and never reaches the app, and grades stay in memory only, except the overall average (see `averageHistory`)
@@ -64,3 +64,10 @@ Unencrypted key-value storage for non-sensitive preferences.
 - expo-widgets: classes shown by the iOS widget and average shown by the average widget (timelines in the App Group), the latter emptied on sign-out
 - expo-app-intents (iOS `UserDefaults`): `course` catalog (classes of the next 7 days, read by the "Prochain cours" intent) and `entApp` catalog (ENT services)
 
+## Network
+
+Besides the services the user connects to (UniCA, ADE, PronoteCampus, Izly, SoWeSign):
+
+- UniceAPI (`uniceapi.metrixmedia.fr`): asked at launch for the latest version and the current announcement, nothing about the user is sent
+- Measure (`ingest.measure.sh`): crashes, performance and the URL, method and status of each request. Some URLs hold an identifier (ADE timetable code, SoWeSign student id, CAS ticket): they must be listed in « Disable HTTP event for URLs » on the Measure dashboard. Headers and bodies are not collected, screenshots are masked
+- Expo (`expo-insights`, `expo-observe`): launches and performance metrics

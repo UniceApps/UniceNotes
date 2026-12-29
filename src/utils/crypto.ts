@@ -1,3 +1,5 @@
+import { uuid } from 'expo';
+
 // md5, sha-256 et aes-cbc (128 et 256 bits) sans dépendance, pour PronoteCampus et SoWeSign
 
 export function utf8Encode(text: string): Uint8Array {
@@ -21,10 +23,11 @@ export function utf8Encode(text: string): Uint8Array {
 
 export function utf8Decode(bytes: Uint8Array): string {
   let text = '';
-  for (let i = 0; i < bytes.length; ) {
+  for (let i = 0; i < bytes.length;) {
     const byte = bytes[i++];
     let code = byte;
-    if (byte >= 0xf0) code = ((byte & 7) << 18) | ((bytes[i++] & 63) << 12) | ((bytes[i++] & 63) << 6) | (bytes[i++] & 63);
+    if (byte >= 0xf0)
+      code = ((byte & 7) << 18) | ((bytes[i++] & 63) << 12) | ((bytes[i++] & 63) << 6) | (bytes[i++] & 63);
     else if (byte >= 0xe0) code = ((byte & 15) << 12) | ((bytes[i++] & 63) << 6) | (bytes[i++] & 63);
     else if (byte >= 0xc0) code = ((byte & 31) << 6) | (bytes[i++] & 63);
     text += String.fromCodePoint(code);
@@ -58,12 +61,12 @@ export function toBase64(bytes: Uint8Array): string {
   return out;
 }
 
-// source sûre si le moteur en fournit une : l'iv circule de toute façon dans la requête, sous tls
+// hermes n'a pas crypto.getRandomValues : deux uuid v4 du générateur sûr du système (244 bits), hachés
 export function randomBytes(length: number): Uint8Array {
   const bytes = new Uint8Array(length);
-  const source = (globalThis as { crypto?: { getRandomValues?: (array: Uint8Array) => Uint8Array } }).crypto;
-  if (source?.getRandomValues) return source.getRandomValues(bytes);
-  for (let i = 0; i < length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  for (let i = 0; i < length; i += 32) {
+    bytes.set(sha256(utf8Encode(uuid.v4() + uuid.v4())).subarray(0, length - i), i);
+  }
   return bytes;
 }
 

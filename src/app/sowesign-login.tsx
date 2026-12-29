@@ -18,7 +18,9 @@ import { shouldLoadInWebView } from '@/src/utils/browser';
 import { haptics } from '@/src/utils/haptics';
 
 // écoute les réponses de l'app web : toute réponse qui contient un token et un refreshToken est une session
+// inactif sur les autres sites, dont la page de connexion de l'université
 const CAPTURE_SCRIPT = `(function () {
+  if (!/(^|\\.)(sowesign|sowesoft)\\.com$/.test(location.hostname)) return;
   if (window.__unicenotes) return;
   window.__unicenotes = true;
   function post(text) {

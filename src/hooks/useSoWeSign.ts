@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
+import { clearWebData } from '@/modules/web-data';
 import {
   SoWeSignError,
   sowesignCourses,
@@ -186,7 +187,8 @@ export async function signCourse(course: SoWeSignCourse, pngDataUrl: string, cod
 
 export async function logoutSoWeSign(): Promise<void> {
   commit({ ...INITIAL, loaded: true });
-  await writing;
+  // sinon la page de sowesign reconnecte le même compte sans mot de passe
+  await Promise.all([writing, clearWebData()]);
 }
 
 export { message as sowesignErrorMessage };
