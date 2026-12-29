@@ -8,12 +8,10 @@ import { showAlert } from '@/src/components/ui/AlertSheet';
 import { PressableScale } from '@/src/components/ui/PressableScale';
 import { ENT_APPS, getEntApp, type EntApp } from '@/src/constants/ent';
 import { useSettings } from '@/src/context/SettingsContext';
-import { useIzly } from '@/src/hooks/useIzly';
 import { useOnline } from '@/src/hooks/useOnline';
 import { togglePinnedApp, usePinnedApps } from '@/src/hooks/usePinnedApps';
 import { useServiceStatuses } from '@/src/hooks/useServiceStatus';
 import { openCourse, syncSoWeSignIfStale, useSoWeSign } from '@/src/hooks/useSoWeSign';
-import { useUnica } from '@/src/hooks/useUnica';
 import type { SoWeSignCourse } from '@/src/services/sowesign';
 import { getToneColors, useAppTheme, type Tone } from '@/src/theme';
 import { openEntApp } from '@/src/utils/browser';
@@ -87,25 +85,17 @@ interface QuickAccessProps {
 export function QuickAccess({ now, onOpenEnt, onSign, onOpenSoWeSign }: QuickAccessProps) {
   const theme = useAppTheme();
   const tile = theme.colors.elevation.level2;
-  const { izlyHome, roomsTab, sowesignHome } = useSettings();
-  const unica = useUnica();
-  const izly = useIzly();
+  const { sowesignHome } = useSettings();
   const online = useOnline();
   const statuses = useServiceStatuses();
   const pinnedIds = usePinnedApps();
   const sowesign = useSoWeSign();
   const sowesignApp = getEntApp('sowesign');
 
-  // pronotecampus et izly ont déjà leur widget sur l'accueil
-  const withAverage = unica.pronote && !roomsTab;
-  const withIzly = izlyHome && !!izly.session;
   // connecté, sowesign a son raccourci d'émargement
   const withSoWeSign = sowesignHome && !!sowesignApp && !!sowesign.session;
   const pinned = pinnedIds
-    .filter(
-      (id) =>
-        !(withAverage && id === 'pronote') && !(withIzly && id === 'izly') && !(withSoWeSign && id === 'sowesign'),
-    )
+    .filter((id) => !(withSoWeSign && id === 'sowesign'))
     .map((id) => getEntApp(id))
     .filter((app): app is EntApp => app !== undefined);
   const others = ENT_APPS.filter((app) => !pinnedIds.includes(app.id));

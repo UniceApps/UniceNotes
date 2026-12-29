@@ -6,6 +6,7 @@ import {
   foregroundStyle,
   frame,
   lineLimit,
+  minimumScaleFactor,
   monospacedDigit,
   padding,
   shapes,
@@ -107,7 +108,7 @@ const NextClassWidget = (props: NextClassWidgetProps, env: WidgetEnvironment) =>
   const mainCourse = (c: WidgetClass) => (
     <VStack alignment="leading" spacing={3}>
       {c.startTime ? (
-        <Text modifiers={[font({ size: 12 }), foregroundStyle('secondary')]}>
+        <Text modifiers={[font({ size: 12 }), foregroundStyle('secondary'), lineLimit(1), minimumScaleFactor(0.8)]}>
           {startLabel(c)} – {c.endTime}
         </Text>
       ) : null}
