@@ -120,8 +120,10 @@ async function withSession<T>(run: (session: SoWeSignSession) => Promise<T>): Pr
     if (soon) throw new SoWeSignError('Session SoWeSign expirée.', true);
     return await run(session);
   } catch (error) {
-    if (!(error instanceof SoWeSignError && error.expired)) throw error;
-    return run(await refreshSession(session));
+    const current = state.session;
+    if (!(error instanceof SoWeSignError && error.expired) || !current) throw error;
+    // déjà renouvelée par un autre appel : l'ancien refresh token serait refusé
+    return run(current.token === session.token ? await refreshSession(session) : current);
   }
 }
 
@@ -131,10 +133,13 @@ export async function syncSoWeSign(): Promise<void> {
   if (!state.session || state.syncing) return;
   emit({ syncing: true });
   try {
-    const courses = await withSession((session) => sowesignCourses(session));
+    const wasSigned = (id: number) => !!state.courses?.some((course) => course.id === id && course.signed);
+    const courses = await withSession((session) => sowesignCourses(session, wasSigned));
+    // déconnecté pendant l'appel : rien n'est gardé
+    if (!state.session) return;
     commit({ courses, syncedAt: Date.now(), error: null, expired: false });
   } catch (error) {
-    emit({ error: message(error), expired: error instanceof SoWeSignError && error.expired });
+    if (state.session) emit({ error: message(error), expired: error instanceof SoWeSignError && error.expired });
   } finally {
     emit({ syncing: false });
   }
@@ -150,12 +155,10 @@ export async function connectSoWeSign(partial: Pick<SoWeSignSession, 'token' | '
   const session: SoWeSignSession = { ...partial, studentId: null, name: null };
   emit({ session, courses: null, syncedAt: null, error: null, expired: false });
   // le profil donne le nom et l'identifiant étudiant, requis pour l'émargement
-  try {
-    const profile = await sowesignProfile(session);
-    commit({ session: { ...session, ...profile } });
-  } catch {
-    commit({ session });
-  }
+  const profile = await sowesignProfile(session).catch(() => null);
+  // déconnecté pendant l'appel : la session ne revient pas
+  if (!state.session) return;
+  commit({ session: { ...session, ...profile } });
   syncSoWeSign();
 }
 

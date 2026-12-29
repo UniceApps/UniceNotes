@@ -45,11 +45,14 @@ export function SignSheet({ ref }: { ref: Ref<SignHandle> }) {
   const [error, setError] = useState<string | null>(null);
   // un qr lu une seule fois par ouverture
   const scanned = useRef(false);
+  // dernier qr en échec : pas renvoyé en boucle tant qu'il reste devant l'appareil photo
+  const failed = useRef<string | null>(null);
 
   useImperativeHandle(ref, () => ({
     open(next) {
       haptics('medium');
       scanned.current = false;
+      failed.current = null;
       setCourse(next);
       setStep('scan');
       setCode(null);
@@ -63,7 +66,7 @@ export function SignSheet({ ref }: { ref: Ref<SignHandle> }) {
 
   // le qr affiché en cours prouve la présence : obligatoire, pas d'émargement sans
   async function onScanned(data: string) {
-    if (scanned.current || !data || !course) return;
+    if (scanned.current || !data || !course || data === failed.current) return;
     scanned.current = true;
     setStep('checking');
     setError(null);
@@ -75,6 +78,7 @@ export function SignSheet({ ref }: { ref: Ref<SignHandle> }) {
     } catch (e) {
       haptics('error');
       setError(sowesignErrorMessage(e));
+      failed.current = data;
       scanned.current = false;
       setStep('scan');
     }
@@ -102,6 +106,7 @@ export function SignSheet({ ref }: { ref: Ref<SignHandle> }) {
       const refused = e instanceof Error && /QR/i.test(e.message);
       setStep(refused ? 'scan' : 'sign');
       if (refused) {
+        failed.current = code;
         scanned.current = false;
         setCode(null);
       }
@@ -111,6 +116,7 @@ export function SignSheet({ ref }: { ref: Ref<SignHandle> }) {
   function rescan() {
     haptics('light');
     scanned.current = false;
+    failed.current = null;
     setCode(null);
     setError(null);
     setStep('scan');

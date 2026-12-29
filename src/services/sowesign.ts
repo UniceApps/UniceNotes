@@ -270,15 +270,22 @@ function parseCourses(json: unknown): SoWeSignCourse[] {
 }
 
 // cours à venir et en cours (une seule requête) ; l'accueil comme l'écran s'en servent
-export async function sowesignCourses(session: SoWeSignSession): Promise<SoWeSignCourse[]> {
+// wasSigned : dernier état connu, gardé quand sowesign ne le redonne pas
+export async function sowesignCourses(
+  session: SoWeSignSession,
+  wasSigned: (courseId: number) => boolean,
+): Promise<SoWeSignCourse[]> {
   const courses = parseCourses(await request(session.token, '/future-courses?limit=12'));
   // future-courses ne dit pas si c'est signé : comme l'app officielle, on lit l'assiduité du seul cours ouvert
   const now = Date.now();
   return Promise.all(
     courses.map(async (course) => {
-      if (course.opensAt > now || now >= course.closesAt) return course;
-      const signature = await request(session.token, `/courses/${course.id}/assiduity`).catch(() => null);
-      return { ...course, signed: isSigned(signature) };
+      if (course.opensAt > now) return course;
+      if (now >= course.closesAt) return { ...course, signed: course.signed || wasSigned(course.id) };
+      const signed = await request(session.token, `/courses/${course.id}/assiduity`).then(isSigned, () =>
+        wasSigned(course.id),
+      );
+      return { ...course, signed };
     }),
   );
 }
