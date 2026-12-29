@@ -16,7 +16,7 @@ import { IzlyLinkPrompt } from '@/src/components/izly/IzlyLinkPrompt';
 import { AlertHost } from '@/src/components/ui/AlertSheet';
 import { CalendarProvider } from '@/src/context/CalendarContext';
 import { loadSettings, SettingsProvider, type Settings } from '@/src/context/SettingsContext';
-import { loadAverageHistory } from '@/src/hooks/useAverageHistory';
+import { loadAverageHistory, useAverageWidget } from '@/src/hooks/useAverageHistory';
 import { loadExams } from '@/src/hooks/useExams';
 import { loadPinnedApps } from '@/src/hooks/usePinnedApps';
 import { loadUnicaAccount } from '@/src/hooks/useUnica';
@@ -48,6 +48,8 @@ export default function RootLayout() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const theme = useAppTheme();
   const navigationTheme = useMemo(() => getNavigationTheme(theme), [theme]);
+
+  useAverageWidget();
 
   useEffect(() => {
     prepare().then(setSettings);

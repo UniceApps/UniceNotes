@@ -50,6 +50,20 @@ export interface WidgetTimelineEntry {
   props: NextClassWidgetProps;
 }
 
+export interface AverageWidgetProps {
+  // false : compte UniCA non connecté, undefined : jamais alimenté
+  configured?: boolean;
+  // "14,52", absent sans note
+  average?: string;
+  period?: string;
+  trend?: string;
+  // vide avec un seul relevé
+  curve?: { x: number; y: number }[];
+  // couleur du thème, en clair et en sombre
+  color?: string;
+  colorDark?: string;
+}
+
 export interface ClassActivityProps {
   title: string;
   room: string;

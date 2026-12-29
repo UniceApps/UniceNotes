@@ -2,7 +2,6 @@ import React from 'react';
 
 import {
   FlexWidget,
-  registerWidgetTaskHandler,
   requestWidgetUpdate,
   TextWidget,
   type ColorProp,
@@ -13,10 +12,11 @@ import {
 import type { NextClassWidgetProps, WidgetClass, WidgetTimelineEntry } from '@/src/types';
 import { storage } from '@/src/utils/storage';
 
-// 4x2, 2x2 et 2x1 par défaut
-const WIDGET_NAMES = ['NextClassWidget', 'NextClassWidgetSmall', 'NextClassWidgetMini'];
+import { DARK, LIGHT, WIDE_MIN_DP, type Palette } from './palette';
 
-const WIDE_MIN_DP = 230;
+// 4x2, 2x2 et 2x1 par défaut
+export const NEXT_CLASS_WIDGETS = ['NextClassWidget', 'NextClassWidgetSmall', 'NextClassWidgetMini'];
+
 // 1 ligne
 const STRIP_MAX_DP = 90;
 const EDT_URI = 'unicenotes://edt';
@@ -25,30 +25,6 @@ interface StoredEntry {
   date: number;
   props: NextClassWidgetProps;
 }
-
-interface Palette {
-  background: ColorProp;
-  panel: ColorProp;
-  text: ColorProp;
-  secondary: ColorProp;
-  accent: ColorProp;
-}
-
-const LIGHT: Palette = {
-  background: '#FFFFFF',
-  panel: '#F1F3F4',
-  text: '#1B1B1F',
-  secondary: '#5F6368',
-  accent: '#00629F',
-};
-
-const DARK: Palette = {
-  background: '#1E1F22',
-  panel: '#2A2B2F',
-  text: '#E3E2E6',
-  secondary: '#A8ABB0',
-  accent: '#9BCBFF',
-};
 
 // Android n'a pas de timeline : elle est stockée et relue à chaque rafraîchissement du widget
 async function saveTimeline(entries: WidgetTimelineEntry[]): Promise<void> {
@@ -292,7 +268,7 @@ function StripWidget({ props, palette }: { props: NextClassWidgetProps; palette:
   );
 }
 
-async function renderNextClassWidget(info: WidgetInfo): Promise<WidgetRepresentation> {
+export async function renderNextClassWidget(info: WidgetInfo): Promise<WidgetRepresentation> {
   const props = currentProps(await loadTimeline(), Date.now());
   if (info.height < STRIP_MAX_DP) {
     return {
@@ -309,16 +285,9 @@ async function renderNextClassWidget(info: WidgetInfo): Promise<WidgetRepresenta
 
 function redrawAll(): Promise<void[]> {
   return Promise.all(
-    WIDGET_NAMES.map((widgetName) => requestWidgetUpdate({ widgetName, renderWidget: renderNextClassWidget })),
+    NEXT_CLASS_WIDGETS.map((widgetName) => requestWidgetUpdate({ widgetName, renderWidget: renderNextClassWidget })),
   );
 }
-
-// rafraîchissement périodique par Android, enregistré au démarrage (voir index.ts)
-registerWidgetTaskHandler(async ({ widgetInfo, widgetAction, renderWidget }) => {
-  if (!WIDGET_NAMES.includes(widgetInfo.widgetName)) return;
-  if (widgetAction === 'WIDGET_DELETED' || widgetAction === 'WIDGET_CLICK') return;
-  renderWidget(await renderNextClassWidget(widgetInfo));
-});
 
 // même interface que le widget iOS
 export const NextClassWidgetInstance = {

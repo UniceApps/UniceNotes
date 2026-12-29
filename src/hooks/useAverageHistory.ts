@@ -1,6 +1,8 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 
 import type { PronoteGrades } from '@/src/services/pronote';
+import { updateAverageWidget } from '@/src/services/widgets';
+import { useThemeId } from '@/src/theme';
 import { DAY_MS, daysBetween } from '@/src/utils/date';
 import { storage } from '@/src/utils/storage';
 
@@ -17,7 +19,7 @@ interface Snapshot extends AveragePoint {
 }
 
 export interface AverageHistory {
-  // dernière période affichée, null tant qu'aucune note n'a été chargée
+  // dernière période affichée, celle du widget ; null tant qu'aucune note n'a été chargée
   period: string | null;
   // relevés de cette période, du plus ancien au plus récent
   points: AveragePoint[];
@@ -25,7 +27,7 @@ export interface AverageHistory {
 
 const EMPTY: AverageHistory = { period: null, points: [] };
 
-// partagé hors de React : l'accueil et les notes le lisent ; undefined avant la lecture du stockage
+// partagé hors de React : l'accueil, les notes et le widget le lisent ; undefined avant la lecture du stockage
 let snapshots: Snapshot[] = [];
 let state: AverageHistory | undefined;
 const listeners = new Set<() => void>();
@@ -80,4 +82,13 @@ export async function clearAverageHistory(): Promise<void> {
 
 export function useAverageHistory(): AverageHistory {
   return useSyncExternalStore(subscribe, () => state) ?? EMPTY;
+}
+
+// le widget suit l'historique et le thème, déconnexion comprise
+export function useAverageWidget(): void {
+  const history = useSyncExternalStore(subscribe, () => state);
+  const themeId = useThemeId();
+  useEffect(() => {
+    if (history) updateAverageWidget(history, themeId);
+  }, [history, themeId]);
 }

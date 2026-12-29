@@ -1,9 +1,12 @@
 import { Platform } from 'react-native';
 
 import type { CalendarEvent, ClassActivityProps, WidgetClass, WidgetTimelineEntry } from '@/src/types';
-import { getCourseAccents } from '@/src/theme';
+import { getCourseAccents, getPrimaryAccents } from '@/src/theme';
+import { buildCurve } from '@/src/utils/curve';
 import { DAY_MS, MINUTE_MS, formatClock } from '@/src/utils/date';
+import { formatAverage, formatTrend } from '@/src/utils/grades';
 import { storage } from '@/src/utils/storage';
+import { AverageWidgetInstance } from '@/src/widgets/AverageWidget';
 import { ClassActivity } from '@/src/widgets/ClassActivity';
 import { NextClassWidgetInstance } from '@/src/widgets/NextClassWidget';
 
@@ -88,6 +91,27 @@ export function updateWidgets(events: CalendarEvent[] | null | undefined, themeI
   if (!WIDGETS_SUPPORTED) return;
   try {
     NextClassWidgetInstance.updateTimeline(buildWidgetTimeline(events, themeId));
+  } catch {
+    // widget non installé ou extension indisponible
+  }
+}
+
+// period null : aucune note chargée depuis la connexion
+export function updateAverageWidget(
+  { period, points }: { period: string | null; points: { t: number; value: number }[] },
+  themeId: string,
+): void {
+  if (!WIDGETS_SUPPORTED) return;
+  const last = points[points.length - 1];
+  try {
+    AverageWidgetInstance.updateSnapshot({
+      configured: period !== null,
+      ...(last ? { average: formatAverage(last.value) } : {}),
+      period: period ?? '',
+      trend: formatTrend(points) ?? '',
+      curve: buildCurve(points),
+      ...getPrimaryAccents(themeId),
+    });
   } catch {
     // widget non installé ou extension indisponible
   }

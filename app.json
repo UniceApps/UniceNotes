@@ -201,6 +201,14 @@
                   "accessoryCircular"
                 ]
               }
+            },
+            {
+              "name": "AverageWidget",
+              "displayName": "Moyenne générale",
+              "description": "Affiche ta moyenne PronoteCampus et son évolution",
+              "ios": {
+                "supportedFamilies": ["systemSmall", "systemMedium"]
+              }
             }
           ]
         }
@@ -262,6 +270,16 @@
               "targetCellHeight": 1,
               "resizeMode": "horizontal|vertical",
               "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "AverageWidget",
+              "label": "Moyenne générale",
+              "description": "Affiche ta moyenne PronoteCampus et son évolution",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical"
             }
           ]
         }

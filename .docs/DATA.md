@@ -43,7 +43,8 @@ Unencrypted key-value storage for non-sensitive preferences.
 - `pinnedApps`: ids of the ENT services pinned to the home screen's quick access (3 max)
 - `exams`: ADE ids of the classes marked as exams (DS), reminded by a local notification 24 h before
 - `androidWidgetTimeline`: upcoming classes read by the Android widget
-- `averageHistory`: overall PronoteCampus average, one value per day and per grading period, recorded when the app loads the grades and kept for 90 days, drawn on the home screen and the Notes tab; removed on sign-out
+- `averageHistory`: overall PronoteCampus average, one value per day and per grading period, recorded when the app loads the grades and kept for 90 days, drawn on the home screen, the Notes tab and the widget; removed on sign-out
+- `androidAverageWidget`: average and curve read by the Android average widget, emptied on sign-out
 - `izlyHome`: `false` when the Izly tile (QR code or invitation) is hidden from the home screen
 - `izlyInviteDismissed`: `1` once the home screen's invitation to add an Izly account has been closed
 - `pronoteUnavailable`: `1` when PronoteCampus refused the UniCA account at sign-in (students outside Polytech), so the app stops inviting to connect it
@@ -58,6 +59,6 @@ Unencrypted key-value storage for non-sensitive preferences.
 
 ## Native stores
 
-- expo-widgets: classes shown by the iOS widget (timeline in the App Group)
+- expo-widgets: classes shown by the iOS widget and average shown by the average widget (timelines in the App Group), the latter emptied on sign-out
 - expo-app-intents (iOS `UserDefaults`): `course` catalog (classes of the next 7 days, read by the "Prochain cours" intent) and `entApp` catalog (ENT services)
 

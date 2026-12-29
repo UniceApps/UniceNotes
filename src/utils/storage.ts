@@ -22,6 +22,7 @@ export type StorageKey =
   | 'exams'
   | 'androidWidgetTimeline'
   | 'averageHistory'
+  | 'androidAverageWidget'
   | 'izlyInviteDismissed'
   | 'setupInvitesDismissed'
   | 'pronoteUnavailable'

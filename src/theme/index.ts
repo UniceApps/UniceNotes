@@ -195,6 +195,14 @@ export function getCourseAccents(themeId: string, title: string): { color: strin
   };
 }
 
+// couleur principale du thème pour les widgets
+export function getPrimaryAccents(themeId: string): { color: string; colorDark: string } {
+  return {
+    color: hexColor(getTheme(themeId, false).colors.primary),
+    colorDark: hexColor(getTheme(themeId, true).colors.primary),
+  };
+}
+
 // pastilles vert / orange / rouge (salles, serveurs) : le thème Material n'en a pas
 export function getStatusColors(theme: AppTheme): Record<RoomStatus, string> {
   return theme.dark
