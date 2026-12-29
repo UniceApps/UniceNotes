@@ -5,12 +5,11 @@ import { AndroidImportance } from 'expo-notifications';
 
 import { showAlert } from '@/src/components/ui/AlertSheet';
 import type { CalendarEvent } from '@/src/types';
-import { DAY_MS, formatClock } from '@/src/utils/date';
+import { formatClock } from '@/src/utils/date';
 import { getCourseUrl } from '@/src/utils/deeplink';
 
 export const NOTIFICATIONS_SUPPORTED = Platform.OS === 'ios' || Platform.OS === 'android';
 const CHANNEL_ID = 'exams';
-const REMINDER_LEAD_MS = DAY_MS;
 
 // rappel affiché même app ouverte
 if (NOTIFICATIONS_SUPPORTED) {
@@ -68,6 +67,12 @@ export function alertNotificationsDenied(message: string): void {
   });
 }
 
+// la veille à la même heure, même si l'heure change dans la nuit
+function getReminderTime(event: CalendarEvent): number {
+  const at = new Date(event.start.dateTime);
+  return at.setDate(at.getDate() - 1);
+}
+
 function buildContent(event: CalendarEvent): Notifications.NotificationContentInput {
   const start = new Date(event.start.dateTime);
   return {
@@ -88,7 +93,7 @@ async function syncReminders(events: CalendarEvent[] | null, exams: ReadonlySet<
   const now = Date.now();
   const reminders = events
     .filter((event) => exams.has(event.id))
-    .map((event) => ({ event, at: new Date(event.start.dateTime).getTime() - REMINDER_LEAD_MS }))
+    .map((event) => ({ event, at: getReminderTime(event) }))
     .filter(({ at }) => at > now);
 
   await Promise.all(
